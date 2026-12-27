@@ -20,6 +20,7 @@ final class UiText {
         {"Выберите исходный ZIP перевода без изменений и дополнительных файлов.", "Choose the original translation ZIP with no changes or extra files."},
         {"Игра закрыта.", "Game closed."},
         {"Выберите свой образ диска США (GS9E6S). Копия займёт до 1,5 ГБ.", "Choose your US disc image (GS9E6S). The local copy uses up to 1.5 GB."},
+        {"Выберите свой образ диска Европы (GS9P6S). Копия займёт до 1,5 ГБ.", "Choose your European disc image (GS9P6S). The local copy uses up to 1.5 GB."},
         {"Игра завершилась неожиданно. Проверьте карту памяти и поддержку OpenGL ES 3.0.", "The game closed unexpectedly. Check the memory card and OpenGL ES 3.0 support."},
         {"Не удалось загрузить libshrek.so. ", "Could not load libshrek.so. "},
         {"В этом слоте ещё нет карты.", "This slot does not have a card yet."},
@@ -34,6 +35,7 @@ final class UiText {
         {"Копирование и проверка диска…", "Copying and checking disc…"},
         {"Текстуры установлены. SHA-256 архива\n", "Textures installed. Archive SHA-256\n"},
         {"GS9E6S  ·  США  ·  main.dol проверен", "GS9E6S  ·  USA  ·  main.dol verified"},
+        {"GS9P6S  ·  Европа  ·  main.dol проверен", "GS9P6S  ·  Europe  ·  main.dol verified"},
         {"Не удалось установить текстуры. ", "Could not install textures. "},
         {"Не удалось открыть диск. ", "Could not open disc. "},
         {" Прежний образ сохранён.", " The previous disc image is unchanged."},
@@ -52,8 +54,10 @@ final class UiText {
         {"Повреждена таблица CISO.", "Damaged CISO block table."},
         {"Размер CISO не совпадает с таблицей блоков.", "The CISO size does not match the block table."},
         {"Выберите ISO или CISO американской версии GS9E6S.", "Choose the US GS9E6S ISO or CISO."},
+        {"Выберите ISO или CISO европейской версии GS9P6S.", "Choose the European GS9P6S ISO or CISO."},
         {"Нужен полный образ ISO на 1 459 978 240 байт.", "Choose a full 1,459,978,240-byte ISO."},
         {"Версия main.dol не совпадает с GS9E6S. Выберите исходный диск.", "The main.dol version does not match GS9E6S. Choose the original disc."},
+        {"Версия main.dol не совпадает с GS9P6S. Выберите исходный диск.", "The main.dol version does not match GS9P6S. Choose the original disc."},
         {"Смещение выходит за пределы диска.", "Offset outside the disc."},
         {"Не удалось создать временную папку текстур.", "Could not create the temporary texture folder."},
         {"Не удалось восстановить прежние текстуры.", "Could not restore the previous textures."},
@@ -78,6 +82,7 @@ final class UiText {
             case "Unable to bind the Android game surface.": return "Не удалось подключить экран игры.";
             case "This device does not support the required OpenGL ES version.": return "Устройство не поддерживает нужную версию OpenGL ES.";
             case "The graphics context was lost. Please reopen the game.": return "Сбой графики. Запустите игру снова.";
+            case "The game exited with an error.": return "Игра завершилась с ошибкой.";
             case "Cannot read the selected game image.": return "Не удалось прочитать выбранный образ диска.";
             case "Missing save folder.": return "Папка сохранений не найдена.";
             case "Cannot write to save folder.": return "Не удалось записать данные в папку сохранений.";

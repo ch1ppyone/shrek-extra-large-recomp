@@ -326,7 +326,7 @@ int main(int argc, char** argv) {
         threads_start_boot(entry);
         for (;;) {
             const auto request = boot_reload_if_requested();
-            if (request == BootRequest::CardManager) plat_exit_now(CARD_MANAGER_EXIT);
+            if (int code = boot_exit_code(request); code >= 0) plat_exit_now(code);
             if (request == BootRequest::Stage) continue;
             PadState p;
             p.connected = true;
@@ -428,7 +428,7 @@ int main(int argc, char** argv) {
     auto t0 = std::chrono::steady_clock::now();
     while (running) {
         const auto request = boot_reload_if_requested();
-        if (request == BootRequest::CardManager) { result = CARD_MANAGER_EXIT; break; }
+        if (int code = boot_exit_code(request); code >= 0) { result = code; break; }
         if (request == BootRequest::Stage) { previous.reset(); continue; }
         running = pump_events();
         update_pad();

@@ -4,7 +4,14 @@ Start in the root of the extracted repository. Keep **extra-large-recomp** and *
 
 ## Disc formats
 
-Use a USA GameCube image with the ID **GS9E6S**. The build verifies the SHA-1 of main.dol against `ee002e65d380f4ecfc9e1494487ec44f819ebec1`. Use ISO or CISO for the command line and Android. The desktop launcher also converts RVZ and WIA when [dtk](https://github.com/encounter/decomp-toolkit) is on PATH. Allow 1.46 GB of additional space for conversion.
+The build selects a symbol map from the disc ID and checks the SHA-1 of the extracted `main.dol` before compiling.
+
+| Disc | ID | DOL bytes | SHA-1 |
+| --- | --- | ---: | --- |
+| USA | GS9E6S | 3,966,368 | `ee002e65d380f4ecfc9e1494487ec44f819ebec1` |
+| Europe | GS9P6S | 3,936,640 | `11735321a44712d68279ee004effc1ab125bf8e0` |
+
+Extract a ZIP or 7z archive first. Use ISO or CISO for the command line and Android. The desktop launcher also converts RVZ and WIA when [dtk](https://github.com/encounter/decomp-toolkit) is on PATH. Allow 1.46 GB of additional space for conversion.
 
 ## Desktop requirements
 
@@ -46,7 +53,7 @@ sh extra-large-recomp/scripts/build-deck.sh "/path/to/game.iso" "/path/to/Deck b
 
 The first step builds a Debian toolchain. The compilation step mounts the source tree and disc read-only with container networking disabled. To reuse an existing compatible toolchain, set `SHREK_DECK_IMAGE` to your local image name.
 
-Copy **Play.sh** and **shrek** to a private folder on the handheld. Place your own **game.iso** or **game.ciso** beside them. Run **sh Play.sh** in Desktop Mode or add the executable script to Steam as a non-Steam game. The script starts in fullscreen at 16:10. It stores saves under **$XDG_DATA_HOME/ShrekExtraLarge**, defaulting to **~/.local/share/ShrekExtraLarge**. The handheld needs a compatible glibc, SDL2 and OpenGL. The build directory contains private generated code. Keep it on your build computer.
+For Europe, use the **GS9P6S** subdirectory of the output. Copy the matching **Play.sh** and **shrek** to a private folder on the handheld. Place your own **game.iso** or **game.ciso** beside them. Run **sh Play.sh** in Desktop Mode or add the executable script to Steam as a non-Steam game. The script starts in fullscreen at 16:10. It stores saves under **$XDG_DATA_HOME/ShrekExtraLarge**, defaulting to **~/.local/share/ShrekExtraLarge**. European saves go under **GS9P6S** inside that folder. The handheld needs a compatible glibc, SDL2 and OpenGL. The build directory contains private generated code. Keep it on your build computer.
 
 ### Manual desktop build
 
@@ -54,6 +61,8 @@ Copy **Play.sh** and **shrek** to a private folder on the handheld. Place your o
 python3 extra-large-recomp/launcher/library.py build "$HOME/ShrekExtraLarge" "/path/to/game.iso"
 SHREK_HOME="$HOME/ShrekExtraLarge" sh Start.sh
 ```
+
+USA builds and saves stay in the selected folder. European builds and saves go in its **GS9P6S** subdirectory. With a European executable, set `GCN_LANGUAGE` to `en`, `de`, `fr`, `es` or `it` when starting the game directly. The default is English.
 
 The launcher normally manages its own app data directory. Set `SHREK_HOME` to use a specific folder. Use a separate directory for each player library.
 
@@ -75,9 +84,16 @@ Use an ARM64 Android 9+ device with OpenGL ES 3.0 or later. To build on macOS or
 sh extra-large-recomp/scripts/build-android.sh "/path/to/game.iso"
 ```
 
-Install **workspace/builds/build/android-arm64/shrek-debug.apk** on your own device. Select your disc in the app. Keep the local debug key if you want to install updates without uninstalling. Export saves first. The APK includes code built from your disc and is for personal use.
+Look in **workspace/builds/build/android-arm64** for the USA **shrek-debug.apk** or in its **GS9P6S** subdirectory for the European APK. The European app has its own package name, icon label, app data and signing key. You can install both. Select the same region of disc used to build the APK. Keep the local debug key if you want to install updates without uninstalling. Export saves first. The APK includes code built from your disc and is for personal use.
 
 ## Checks
+
+After building from a disc, run the branch test in that region's CMake build directory. It links the generated code with silent audio and graphics stubs, uses synthetic memory and does not open your saves.
+
+```sh
+cmake --build . --target shrek_branch_check
+./shrek_branch_check
+```
 
 From the repository root, run these checks with PyQt6 available in your chosen Python environment.
 

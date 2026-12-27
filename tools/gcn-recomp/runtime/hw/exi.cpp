@@ -23,6 +23,13 @@ static void sram_init() {
     memset(g_sram, 0, sizeof(g_sram));
     // counter_bias = 0, display_offset_h = 0, ntd = 0, lang = 0 (English), flags = stereo|...
     g_sram[0x13] = 0x2C;
+    if (GCN_DISC_ID[3] == 'P') {
+        g_sram[0x13] |= 1;
+        const char* languages[] = {"en", "de", "fr", "es", "it"};
+        if (const char* value = getenv("GCN_LANGUAGE"))
+            for (uint8_t i = 0; i < 5; ++i)
+                if (!strcmp(value, languages[i])) g_sram[0x12] = i;
+    }
     // OSSramEx: flashID[2][12] at 0x14 (zero), flashIDCheckSum[2] at 0x3A must equal ~sum(flashID).
     g_sram[0x3A] = 0xFF;
     g_sram[0x3B] = 0xFF;

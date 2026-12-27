@@ -20,6 +20,9 @@ public class CheckUiText {
                 .equals("Could not install textures. Expected a PNG of 32 × 64 pixels.");
         String checksum = "Текстуры установлены. SHA-256 архива\n0123456789abcdef";
         assert UiText.message(checksum, true).equals("Textures installed. Archive SHA-256\n0123456789abcdef");
+        assert UiText.message("GS9P6S  ·  Европа  ·  main.dol проверен", true)
+                .equals("GS9P6S  ·  Europe  ·  main.dol verified");
+        assert UiText.message("The game exited with an error.", false).equals("Игра завершилась с ошибкой.");
         String nativeError = "Cannot write to save folder.";
         assert UiText.message(nativeError, true).equals(nativeError);
         assert UiText.message(nativeError, false).equals("Не удалось записать данные в папку сохранений.");

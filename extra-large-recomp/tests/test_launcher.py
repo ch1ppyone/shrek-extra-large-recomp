@@ -37,6 +37,14 @@ def russian_zip(source, extra="cinema.bin", compression=zipfile.ZIP_STORED):
     return digest.hexdigest()
 
 
+def packed_header(disc_id, kind):
+    header = bytearray(0x5E)
+    header[:4] = kind + b"\x01"
+    struct.pack_into(">QQ", header, 0x24, lib.DISC_SIZE, len(header))
+    header[0x58:] = disc_id.encode()
+    return header
+
+
 class LauncherTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -151,16 +159,136 @@ class LauncherTests(unittest.TestCase):
     def test_first_build(self):
         w = Launcher(self.root)
         path = self.root / "Game Image.iso"
+        path.touch()
         with patch("launcher.QFileDialog.getOpenFileName",return_value=(str(path), "")), \
-                patch.object(w, "refresh_game", return_value=True), \
+                patch.object(lib, "verify_image", return_value=lib.USA), \
                 patch.object(lib, "DEV_BUILD", self.root), patch.object(w, "start") as start:
             w.browse()
             start.assert_called_once_with("build")
             start.reset_mock()
-            (self.root/lib.EXE).touch()
+            (self.root/lib.EXE).write_bytes(b"GS9E6S\0")
             w.browse()
             start.assert_not_called()
         w.close()
+
+    def test_disc_revisions_and_nkit(self):
+        size = 65536
+        image = self.root / "disc"
+        block = bytearray(size)
+        block[28:32] = bytes.fromhex("c2339f3d")
+        struct.pack_into(">I", block, 0x420, 2048)
+        header = bytearray(0x8000)
+        struct.pack_into("<4sIB", header, 0, b"CISO", size, 1)
+        tail = bytearray(0x240)
+        struct.pack_into(">8s4xQ", tail, 0, b"NKIT  v2", size)
+        discs = {key: (6, hashlib.sha1(key.encode()).hexdigest()) for key in (lib.USA, lib.PAL)}
+        with patch.object(lib, "DISCS", discs), patch.object(lib, "DISC_SIZE", size):
+            for key in discs:
+                block[:6] = block[2048:2054] = key.encode()
+                for data in (block, header + block, header + block + tail):
+                    image.write_bytes(data)
+                    self.assertEqual(lib.verify_image(image), key)
+            for suffix in (tail[:-1], bytes(0x240), tail + b"x"):
+                image.write_bytes(header + block + suffix)
+                with self.assertRaisesRegex(ValueError, "CISO"):
+                    lib.verify_image(image)
+            block[:6] = lib.USA.encode()
+            image.write_bytes(block)
+            with self.assertRaisesRegex(ValueError, "main.dol"):
+                lib.verify_image(image)
+
+    def test_switch_regions(self):
+        usa, pal = self.root / "USA.iso", self.root / "Europe.ciso"
+        usa.touch()
+        pal.touch()
+        pal_home = self.root / lib.PAL
+        us_exe, pal_exe = self.root / lib.EXE, pal_home / lib.EXE
+        dev = self.root / "dev"
+        lib.write_file(dev / lib.EXE, b"GS9E6S\0")
+        us_exe.write_bytes(b"GS9E6S\0")
+        lib.write_file(self.root / "hd/SHA256", b"hd")
+        with patch.object(lib, "verify_image", side_effect=lambda p: lib.PAL if p == pal else lib.USA), \
+                patch.object(lib, "russian_mod", return_value=self.root / "mods/ru"), \
+                patch.object(lib, "DEV_BUILD", dev), \
+                patch.dict(os.environ, GCN_MOD="ru", GCN_HD_DIR="hd", GCN_LANGUAGE="fr"), \
+                patch("launcher.QProcess.start") as launch:
+            w = Launcher(self.root)
+            w.image = usa
+            self.assertTrue(w.refresh_game())
+            w.slot.setCurrentIndex(1)
+            self.assertEqual(w.card, self.root / "slot2/saves/memcard_a.raw")
+            lib.write_file(w.card, blank_card())
+            lib.backup(w.card)
+            w.refresh_card()
+            self.assertEqual(w.history.count(), 1)
+            w.game_lang.setCurrentIndex(1)
+            w.hd.setChecked(True)
+            w.auto.setChecked(True)
+            w.image = pal
+            self.assertTrue(w.refresh_game())
+            self.assertFalse(w.play.isEnabled())
+            self.assertEqual(w.binary, dev / lib.PAL / lib.EXE)
+            self.assertEqual(w.card, pal_home / "slot1/saves/memcard_a.raw")
+            self.assertEqual(w.history.count(), 0)
+            self.assertIn("GS9P6S", w.disc.text())
+            for button in (w.get_ru, w.load_ru, w.hd, w.load_hd, w.get_hd, w.remove, w.auto):
+                self.assertFalse(button.isEnabled())
+            self.assertIn("US disc", w.language_note.text())
+            self.assertEqual(w.game_lang.findData("ru"), -1)
+            self.assertEqual(w.game_lang.currentData(), "en")
+            self.assertEqual([w.game_lang.itemData(i) for i in range(w.game_lang.count())], ["en","de","fr","es","it"])
+            w.game_lang.setCurrentIndex(2)
+            lib.write_file(pal_exe, us_exe.read_bytes())
+            for action in ("game", "get-ru", "get-hd", "update", "ru", "hd"):
+                w.start(action)
+            launch.assert_not_called()
+            self.assertFalse(w.card.parent.parent.exists())
+            pal_exe.write_bytes(b"GS9P6S\0")
+            w.slot.setCurrentIndex(2)
+            w.settings.setValue("image", str(pal))
+            w.close()
+            with patch("releases.pending") as pending, patch.object(lib, "russian_mod") as mod:
+                w = Launcher(self.root)
+                pending.assert_not_called()
+                mod.assert_not_called()
+            w.start("game")
+            self.assertEqual(launch.call_args.args[0], str(pal_exe))
+            self.assertEqual(w.proc.processEnvironment().value("GCN_LANGUAGE"), "fr")
+            self.assertEqual(w.proc.workingDirectory(), str(pal_home / "slot3"))
+            for key in ("GCN_MOD", "GCN_HD_DIR"):
+                self.assertFalse(w.proc.processEnvironment().contains(key))
+            w.action = ""
+            w.close()
+            w = Launcher(self.root)
+            w.image = usa
+            w.start("game")
+            self.assertEqual(launch.call_args.args[0], str(us_exe))
+            self.assertEqual(w.proc.workingDirectory(), str(self.root / "slot2"))
+            self.assertEqual(w.card.read_bytes(), blank_card())
+            self.assertEqual(w.history.count(), 1)
+            self.assertTrue(w.auto.isChecked())
+            self.assertEqual(w.proc.processEnvironment().value("GCN_MOD"), str(self.root / "mods/ru"))
+            self.assertEqual(w.proc.processEnvironment().value("GCN_HD_DIR"), str(self.root / "hd"))
+            self.assertFalse(w.proc.processEnvironment().contains("GCN_LANGUAGE"))
+            w.action = ""
+            w.close()
+
+    def test_separate_builds(self):
+        image = self.root / "disc with spaces.ciso"
+        for disc_id, home in ((lib.USA, self.root), (lib.PAL, self.root / lib.PAL)):
+            build = home / "build"
+            lib.write_file(build / lib.EXE, disc_id.encode() + b"\0")
+            with patch.object(lib, "verify_image", return_value=disc_id), patch.object(lib.subprocess, "run") as run:
+                lib.prepare(self.root, image)
+                args = run.call_args_list[0].args[0]
+                self.assertEqual(args[args.index("-B")+1], build)
+                self.assertIn(f"-DGAME_ISO={image}", args)
+                self.assertFalse(any("SHREK_SYMBOLS" in str(a) for a in args))
+                (build / lib.EXE).write_bytes(b"wrong region")
+                with self.assertRaises(ValueError):
+                    lib.prepare(self.root, image)
+        self.assertEqual((self.root / lib.EXE).read_bytes(), b"GS9E6S\0")
+        self.assertEqual((self.root / lib.PAL / lib.EXE).read_bytes(), b"GS9P6S\0")
 
     def test_russian_card_preview(self):
         raw = blank_card()
@@ -283,10 +411,7 @@ class LauncherTests(unittest.TestCase):
 
     def test_import_preserves_existing_disc(self):
         source, target = self.root / "source.rvz", self.root / lib.IMPORTED_ISO
-        header = bytearray(0x5E)
-        header[:4] = b"RVZ\x01"
-        struct.pack_into(">QQ", header, 0x24, lib.DISC_SIZE, len(header))
-        header[0x58:] = b"GS9E6S"
+        header = packed_header(lib.USA, b"RVZ")
         source.write_bytes(header)
         target.write_bytes(b"old ISO")
 
@@ -301,12 +426,57 @@ class LauncherTests(unittest.TestCase):
             usage.return_value.free = lib.DISC_SIZE
             with self.assertRaisesRegex(ValueError, "короткий"):
                 lib.import_disc(self.root, source)
-            with patch.object(lib, "verify_image"), patch.object(lib.os, "fsync", side_effect=OSError):
+            with patch.object(lib, "verify_image", return_value=lib.USA), patch.object(lib.os, "fsync", side_effect=OSError):
                 with self.assertRaises(OSError):
                     lib.import_disc(self.root, source)
         self.assertEqual(source.read_bytes(), header)
         self.assertEqual(target.read_bytes(), b"old ISO")
         self.assertEqual(set(self.root.iterdir()), {source, target})
+
+    def test_import_regions(self):
+        def convert(cmd, **kwargs):
+            cmd[-1].write_bytes(b"converted")
+
+        with patch.object(lib.shutil, "disk_usage") as usage, patch.object(lib.subprocess, "run", convert):
+            usage.return_value.free = lib.DISC_SIZE
+            for kind in (b"RVZ", b"WIA"):
+                for key, target in ((lib.USA, "GS9E6S.iso"), (lib.PAL, "GS9P6S/GS9P6S.iso")):
+                    source = self.root / ("disc." + kind.decode().lower())
+                    source.write_bytes(packed_header(key, kind))
+                    self.assertEqual(lib.packed_disc_id(source), key)
+                    dest = self.root / target
+                    lib.write_file(dest, b"previous")
+                    other = lib.PAL if key == lib.USA else lib.USA
+                    with patch.object(lib, "verify_image", return_value=other), self.assertRaises(ValueError):
+                        lib.import_disc(self.root, source)
+                    self.assertEqual(dest.read_bytes(), b"previous")
+                    with patch.object(lib, "verify_image", return_value=key):
+                        lib.import_disc(self.root, source)
+                    self.assertEqual(dest.read_bytes(), b"converted")
+
+    def test_import_selects_only_matching_build(self):
+        source = self.root / "Europe.rvz"
+        source.write_bytes(packed_header(lib.PAL, b"RVZ"))
+        dev = self.root / "dev"
+        lib.write_file(dev / lib.EXE, b"GS9E6S\0")
+        dest = self.root / lib.PAL / "GS9P6S.iso"
+        with patch.object(lib, "DEV_BUILD", dev), patch("launcher.QProcess.start") as launch, \
+                patch.object(lib, "verify_image", side_effect=lambda p: lib.PAL if p == dest else lib.USA):
+            w = Launcher(self.root)
+            w.start("disc", str(source))
+            self.assertEqual(launch.call_args.args[1][-2:], [str(source), lib.PAL])
+            lib.write_file(dest, b"converted")
+            with patch.object(w, "output"):
+                w.finished(0)
+            self.assertEqual(w.settings.value("image"), str(dest))
+            self.assertEqual(w.action, "build")
+            self.assertEqual(launch.call_args.args[1][-3:], ["build", str(self.root), str(dest)])
+            lib.write_file(dev / lib.PAL / lib.EXE, b"GS9P6S\0")
+            with patch.object(w, "output"):
+                w.finished(0)
+            self.assertTrue(w.play.isEnabled())
+            self.assertEqual(w.binary, dev / lib.PAL / lib.EXE)
+            w.close()
 
     def test_card_roundtrip(self):
         src, card = self.root / "src.raw", self.root / "slot1/saves/memcard_a.raw"

@@ -4,19 +4,19 @@
 
 # Shrek Extra Large Recompiled
 
-**Build the GameCube adventure from your own USA disc and play with the original presentation or a wider view.**
+**Build the GameCube adventure from your own USA or European disc and play with the original presentation or a wider view.**
 
 [![Status](https://img.shields.io/badge/status-in%20development-417047?style=flat-square)](#supported-platforms)
 [![Mods](https://img.shields.io/badge/mods-alpha%201-8d591e?style=flat-square&logo=github)](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/mods-v0.1.0-alpha.1)
 [![HD](https://img.shields.io/badge/HD_textures-4%C3%97-007a82?style=flat-square)](#optional-mods)
-![Disc](https://img.shields.io/badge/GS9E6S-USA-343943?style=flat-square)
+![Disc](https://img.shields.io/badge/GameCube-USA%20%2B%20Europe-343943?style=flat-square)
 [![AI-assisted](https://img.shields.io/badge/AI--assisted-7950f2?style=flat-square)](#ai-usage--contribution-policy)
 
 [Quick start](#quick-start) · [Platforms](#supported-platforms) · [Launcher](#launcher) · [Mods](#optional-mods) · [Controls and saves](#controls-and-saves) · [Build guide](docs/BUILD.md) · [AI policy](#ai-usage--contribution-policy)
 
 </div>
 
-> **Bring your own game.** You need the USA GameCube edition of *Shrek Extra Large* (GS9E6S). This repository includes the launcher, port and build tools. Your computer compiles the game locally. Keep your image, generated game code and resulting binaries private.
+> **Bring your own game.** Use your own GameCube copy of *Shrek Extra Large*, either USA (`GS9E6S`) or Europe (`GS9P6S`). This repository includes the launcher, port and build tools. Your computer compiles the game locally. Keep your image, generated game code and resulting binaries private.
 
 > **AI-assisted development:** This project was developed with extensive assistance from AI coding tools, including OpenAI Codex.
 >
@@ -48,7 +48,9 @@ Updating an existing installation? Select **Game → Rebuild** once after updati
 | --- | --- | --- |
 | [![Game tab](docs/images/launcher.png)](docs/images/launcher.png) | [![Graphics tab](docs/images/graphics.png)](docs/images/graphics.png) | [![Controller settings](docs/images/controls.png)](docs/images/controls.png) |
 
-Use the language selector under the artwork to switch the launcher between English and Russian. **Game language** controls the text in the game separately.
+Use the language selector under the artwork to switch the launcher between English and Russian. **Game language** controls the game separately. The European disc includes English, German, French, Spanish and Italian. English is the default.
+
+Each disc uses its own executable, memory cards and backups. Select a different image in **Game** to switch regions. The launcher keeps existing USA saves in place.
 
 Start with **4:3** for the original framing. On desktop, **16:9**, **16:10** and **21:9** show more of the 3D world. Menus and movies keep their original proportions. Render scale, anti-aliasing and texture filtering work independently of the HD pack.
 
@@ -63,6 +65,8 @@ Start with **4:3** for the original framing. On desktop, **16:9**, **16:10** and
 **Fast loading** shortens the simulated DVD transfer delay. Turn it off if a transition behaves unexpectedly.
 
 ## Optional mods
+
+The current Russian translation and HD pack require the USA disc. Both use the layout of its game archives. The European build uses the original language files on your disc.
 
 | Mod | What changes | Install |
 | --- | --- | --- |
@@ -93,11 +97,11 @@ Choose one of three independent memory cards before playing. Desktop makes a bac
 
 The build uses [gcn-recomp](https://github.com/ethannicholas/gcn-recomp) to translate PowerPC code from the disc into C. A native compiler builds that C code ahead of time. At runtime, indirect branches look up compiled functions by address. There is no PowerPC interpreter fallback. The game links to a runtime that handles GameCube graphics, disc reads, audio, input and memory cards.
 
-Changing levels involves a **warm start**. The game passes 376 bytes of state across a restart of its entry point. The runtime resets the previous scene and resumes with the requested level. Progress on the memory card persists independently.
+Changing levels involves a **warm start**. The game passes 376 bytes of state across a restart of its entry point. The runtime resets the previous scene and resumes with the requested level. Progress on the memory card persists independently. A normal exit, an error and a request to manage the memory card each return a distinct status to the launcher.
 
 ## Troubleshooting
 
-- **Disc rejected** — Check the region and revision. A full USA ISO is 1,459,978,240 bytes. Use [the build guide](docs/BUILD.md#disc-formats) for compressed formats.
+- **Disc rejected** — Check the region and revision. A full GameCube ISO is 1,459,978,240 bytes. Use [the build guide](docs/BUILD.md#disc-formats) for compressed formats.
 - **The build stops** — Open **Log**, check the toolchain with the launcher’s `--check` option, then choose **Rebuild**.
 - **A mod fails verification** — Use the ZIP from the linked prerelease without repacking it. Check the original disc if the translation cannot be reconstructed.
 - **Graphics glitches** — Return to 4:3 and GX filtering. Turn off interpolation, anti-aliasing, per-pixel lighting and HD textures. Re-enable options one at a time.

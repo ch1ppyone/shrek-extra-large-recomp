@@ -111,7 +111,7 @@ int main(int argc, char** argv) {
         // Keep a controller plugged in so the game doesn't sit in a "please connect"
         // state, and drain batches so the guest never blocks on a renderer.
         const auto request = boot_reload_if_requested();
-        if (request == BootRequest::CardManager) plat_exit_now(CARD_MANAGER_EXIT);
+        if (int code = boot_exit_code(request); code >= 0) plat_exit_now(code);
         if (request == BootRequest::Stage) continue;
         PadState p;
         p.connected = true;

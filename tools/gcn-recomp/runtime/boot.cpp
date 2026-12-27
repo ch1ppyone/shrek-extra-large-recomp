@@ -45,7 +45,7 @@ static uint32_t load_image() {
     mem_w32(0x80000024, 1);
     mem_w32(0x80000028, RAM_SIZE);
     mem_w32(0x8000002C, 0x10000006);        // console type: latest devkit (as Dolphin)
-    mem_w32(0x800000CC, 0);                 // NTSC
+    mem_w32(0x800000CC, hdr[3] == 'P' ? 1 : 0);  // PAL or NTSC
     mem_w32(0x800000D0, ARAM_SIZE);
     mem_w32(0x800000F0, RAM_SIZE);
     mem_w32(0x800000F8, 162000000);         // bus clock
@@ -93,7 +93,7 @@ BootRequest boot_reload_if_requested() {
     threads_prepare_reboot();
     if (request == BootRequest::CardManager) {
         fprintf(stderr, "[card] returning to launcher for memory card management\n");
-    } else {
+    } else if (request == BootRequest::Stage) {
         fprintf(stderr, "[stage] reloading the DOL in process\n");
         threads_start_boot(load_image());
     }

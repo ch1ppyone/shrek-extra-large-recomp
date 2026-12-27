@@ -1,3 +1,7 @@
+# Both abort and exit call this non-returning system hook. Leave atexit and
+# stdio cleanup in the recompiled caller. Returning would fall into memcmp.
+80036A8C guest_request_exit(c->r[3]);
+
 8004183C guest_request_warm_boot();
 80004B78 guest_request_card_manager();
 80004B8C guest_request_stage_reset();

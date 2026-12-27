@@ -175,11 +175,16 @@ extern "C" void hle_OSResetSystem(CPU* c) { guest_reset(c->r[3], c->r[4]); }
 // apploader reloads the DOL in place and OSInit keeps the game's 0x178-byte continuation
 // block (0x810FFE88-0x81100000), so the new stage starts from a known static state.
 //
-static void finish_guest(BootRequest request) {
+[[noreturn]] static void finish_guest(BootRequest request) {
     input_log_end();
     fflush(nullptr);
     boot_request_reload(request);
     plat_thread_exit();
+}
+
+extern "C" void guest_request_exit(uint32_t status) {
+    fprintf(stderr, "[exit] guest status %u\n", status);
+    finish_guest(status ? BootRequest::Failure : BootRequest::Exit);
 }
 
 static void request_stage_reload() {

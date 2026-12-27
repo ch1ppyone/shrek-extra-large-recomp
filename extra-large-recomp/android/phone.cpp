@@ -192,6 +192,8 @@ const char* run(JNIEnv* env, jobject activity, const std::string& iso, const std
         }
         const auto request = boot_reload_if_requested();
         if (request == BootRequest::CardManager) { error = "manage-card"; break; }
+        if (request == BootRequest::Exit) break;
+        if (request == BootRequest::Failure) { error = "The game exited with an error."; break; }
         if (request == BootRequest::Stage) continue;
         pad_set_state(0, input);
         gx::render_set_window_size(ANativeWindow_getWidth(attached), ANativeWindow_getHeight(attached));

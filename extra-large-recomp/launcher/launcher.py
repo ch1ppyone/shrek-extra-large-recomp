@@ -102,7 +102,9 @@ class Launcher(QWidget):
 
         disc_header = row(label("Диск с игрой", "section"))
         disc_header.addStretch()
-        disc_header.addWidget(label("GAMECUBE   /   USA", "small"))
+        self.region = label("", "small")
+        self.disc_id = None
+        disc_header.addWidget(self.region)
         game.addLayout(disc_header)
         self.image = Path(value("image", str(next((lib.ROOT / "workspace/runtime/extracted").glob("*.iso"), ""))))
         self.disc = label("")
@@ -122,13 +124,12 @@ class Launcher(QWidget):
         game.addSpacing(16)
         game.addWidget(label("Язык и звук", "section"))
         self.game_lang = Choice()
-        self.game_lang.addItem("English", "en")
-        self.refresh_ru()
         self.game_lang.currentIndexChanged.connect(self.update_game_language)
         self.language_note = label("")
+        self.load_ru = button("Импорт перевода…", self.import_ru)
         self.get_ru = button("Скачать RU с GitHub", lambda: self.start("get-ru"))
         self.game_lang.setMinimumWidth(120)
-        game.addLayout(row(QLabel("Язык игры"), self.game_lang, button("Импорт перевода…", self.import_ru), self.get_ru))
+        game.addLayout(row(QLabel("Язык игры"), self.game_lang, self.load_ru, self.get_ru))
         game.addWidget(self.language_note)
         game.addSpacing(4)
         self.volume = QSlider(Qt.Orientation.Horizontal)
@@ -141,7 +142,6 @@ class Launcher(QWidget):
         self.surround.setChecked(value("surround", False, bool))
         game.addLayout(row(QLabel("Громкость"), self.volume, amount, self.surround))
         self.auto = QCheckBox("Обновлять моды из GitHub при запуске лаунчера")
-        self.auto.setChecked(value("autoMods", False, bool))
         game.addSpacing(4)
         game.addWidget(self.auto)
         game.addStretch()
@@ -195,18 +195,14 @@ class Launcher(QWidget):
         graphics.addWidget(label("Текстуры", "section"))
         self.hd = QCheckBox("Текстуры HD 4×")
         self.remove = button("Удалить", self.remove_hd)
-        graphics.addLayout(row(self.hd, button("Импорт ZIP…", self.import_hd),
-                               button("Скачать HD с GitHub", lambda: self.start("get-hd")), self.remove))
+        self.load_hd = button("Импорт ZIP…", self.import_hd)
+        self.get_hd = button("Скачать HD с GitHub", lambda: self.start("get-hd"))
+        graphics.addLayout(row(self.hd, self.load_hd, self.get_hd, self.remove))
         self.hd_info = label("")
         graphics.addWidget(self.hd_info)
-        graphics.addWidget(label("Пакет применяется при запуске. Для возврата к оригиналу снимите галочку."))
+        self.hd_note = label("Пакет применяется при запуске. Для возврата к оригиналу снимите галочку.")
+        graphics.addWidget(self.hd_note)
         graphics.addStretch()
-        if (home / "hd.old").is_dir():
-            if (home / "hd").is_dir():
-                shutil.rmtree(home / "hd.old")
-            else:
-                (home / "hd.old").rename(home / "hd")
-        self.refresh_hd(value("hd", False, bool))
 
         control.addWidget(label("Клавиатура", "section"))
         self.keys = {}
@@ -232,7 +228,6 @@ class Launcher(QWidget):
 
         self.slot = Choice()
         self.slot.addItems(["1", "2", "3"])
-        self.slot.setCurrentIndex(max(0, min(2, value("slot", 0, int))))
         self.slot.currentIndexChanged.connect(self.refresh_card)
         saves.addWidget(label("Карта памяти GameCube  ·  512 КиБ", "section"))
         self.card_preview = label("", "section")
@@ -248,7 +243,6 @@ class Launcher(QWidget):
         saves.addLayout(row(self.history, self.recover))
         saves.addWidget(label("Выберите карту внизу окна. При первом запуске пустая карта создастся автоматически."))
         saves.addStretch()
-        self.refresh_card()
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
         self.log.setMaximumBlockCount(1200)
@@ -271,7 +265,7 @@ class Launcher(QWidget):
                              for widget in self.findChildren(kind) if widget.text() in TEXT]
         self.lang.currentIndexChanged.connect(self.translate)
         self.translate()
-        if self.auto.isChecked() and any(releases.pending(self.home)):
+        if self.auto.isChecked() and self.build.isEnabled() and any(releases.pending(self.home)):
             self.start("update")
 
     def t(self, text):
@@ -296,8 +290,40 @@ class Launcher(QWidget):
         self.refresh_hd(self.hd.isChecked())
 
     def update_game_language(self):
+        if self.disc_id == lib.PAL:
+            self.language_note.setText(self.t(lib.PAL_MOD_NOTE))
+            return
         self.language_note.setText(self.t("Перевод частичный. Оригинальная озвучка сохранена." if
                                           self.game_lang.currentData() == "ru" else "Оригинальные текст и озвучка."))
+
+    def select_region(self, disc_id):
+        if self.disc_id:
+            self.save()
+        self.disc_id = disc_id
+        usa = disc_id == lib.USA
+        self.slot_key = "slot" if usa else lib.PAL + "/slot"
+        self.slot.setCurrentIndex(max(0, min(2, self.settings.value(self.slot_key, 0, int))))
+        self.refresh_card()
+        for control in (self.load_ru, self.load_hd, self.get_hd, self.auto):
+            control.setEnabled(usa)
+        self.auto.setChecked(usa and self.settings.value("autoMods", False, bool))
+        self.game_lang.clear()
+        self.game_lang.addItem("English", "en")
+        self.ru = None
+        if usa:
+            self.refresh_ru()
+            old = self.home / "hd.old"
+            if old.is_dir():
+                if (self.home / "hd").is_dir():
+                    shutil.rmtree(old)
+                else:
+                    old.rename(self.home / "hd")
+        else:
+            for name, code in (("Deutsch", "de"), ("Français", "fr"), ("Español", "es"), ("Italiano", "it")):
+                self.game_lang.addItem(name, code)
+            self.game_lang.setCurrentIndex(max(0, self.game_lang.findData(self.settings.value("GS9P6S/language", "en"))))
+        self.update_game_language()
+        self.refresh_hd(self.settings.value("hd", False, bool))
 
     def refresh_ru(self):
         self.ru = lib.russian_mod(self.home)
@@ -307,29 +333,39 @@ class Launcher(QWidget):
 
     @property
     def card(self):
-        return self.home / f"slot{self.slot.currentIndex()+1}" / "saves/memcard_a.raw"
+        return lib.region_home(self.home, self.disc_id) / f"slot{self.slot.currentIndex()+1}" / "saves/memcard_a.raw"
 
     @property
     def binary(self):
-        built = self.home / lib.EXE
-        return built if built.is_file() else lib.DEV_BUILD / lib.EXE
+        built = lib.region_home(self.home, self.disc_id) / lib.EXE
+        dev = lib.region_home(lib.DEV_BUILD, self.disc_id) / lib.EXE
+        return built if built.is_file() else dev
 
-    def refresh_game(self):
+    def refresh_game(self, require_build=False):
         ok = False
+        disc_id = self.disc_id or lib.USA
         try:
             if not self.image.is_file():
                 raise ValueError("Выберите свой образ ISO, CISO, RVZ или WIA.")
-            lib.verify_image(self.image)
-            self.disc.setText(f"{self.image.name}\nGS9E6S   ·   USA   ·   {self.t('DOL проверен')}")
+            disc_id = lib.verify_image(self.image)
+            self.disc.setText(f"{self.image.name}\n{disc_id}   ·   {self.t('DOL проверен')}")
             self.disc.setToolTip(str(self.image))
             ok = True
         except (ValueError, OSError, ImportError) as err:
             self.disc.setText(self.t(str(err)))
-        installed = self.binary.is_file()
-        self.version.setText(self.t("Локальная сборка готова" if installed else "Для первой сборки нужны CMake, Ninja, компилятор и SDL2."))
+            self.disc.setToolTip("")
+        if disc_id != self.disc_id:
+            self.select_region(disc_id)
+        region = "PAL" if disc_id == lib.PAL else "USA"
+        self.region.setText("GAMECUBE   /   " + (region if ok else "USA + PAL"))
+        installed = ok and lib.matches_build(self.binary, disc_id)
+        if ok and not installed and self.binary.is_file():
+            self.version.setText(self.t("Сборка не соответствует региону диска."))
+        else:
+            self.version.setText(self.t("Локальная сборка готова" if installed else "Для первой сборки нужны CMake, Ninja, компилятор и SDL2."))
         self.build.setText(self.t("Пересобрать" if installed else "Собрать игру"))
         self.build.setEnabled(ok)
-        self.get_ru.setEnabled(ok)
+        self.get_ru.setEnabled(ok and disc_id == lib.USA)
         self.play.setEnabled(ok and installed)
         self.status.setText(self.t("Готово к запуску" if self.play.isEnabled() else
                                    "Соберите игру" if ok else "Выберите диск для начала"))
@@ -338,10 +374,10 @@ class Launcher(QWidget):
             if widget.objectName() != name:
                 widget.setObjectName(name)
                 widget.style().polish(widget)
-        return ok
+        return ok and (installed or not require_build)
 
     def browse(self):
-        path, _ = QFileDialog.getOpenFileName(self, self.t("Выберите диск USA"), "",
+        path, _ = QFileDialog.getOpenFileName(self, self.t("Выберите диск USA или PAL"), "",
                                               "GameCube (*.iso *.ciso *.rvz *.wia *.ISO *.CISO *.RVZ *.WIA)")
         if path:
             if Path(path).suffix.lower() in (".rvz", ".wia"):
@@ -350,7 +386,7 @@ class Launcher(QWidget):
             self.image = Path(path).resolve()
             if self.refresh_game():
                 self.settings.setValue("image", str(self.image))
-                if not self.binary.is_file():
+                if not self.play.isEnabled():
                     self.start("build")
 
     def reset_keys(self):
@@ -359,11 +395,11 @@ class Launcher(QWidget):
 
     def refresh_card(self):
         path = self.card
-        preview = lib.card_preview(path)
+        preview = lib.card_preview(path) if self.disc_id == lib.USA else ""
         self.card_preview.setText(preview)
         self.card_preview.setVisible(bool(preview))
         state = self.t("На диске" if path.is_file() else "Новая карта")
-        self.card_info.setText(f"{self.slot.currentText()}   ·   {state}   ·   {path.name}")
+        self.card_info.setText(f"{self.disc_id}   ·   {self.slot.currentText()}   ·   {state}   ·   {path.name}")
         self.card_info.setToolTip(str(path))
         self.export.setEnabled(path.is_file())
         self.history.clear()
@@ -424,6 +460,13 @@ class Launcher(QWidget):
                 QMessageBox.warning(self, "HD", self.t(str(err)))
 
     def refresh_hd(self, enabled):
+        self.hd_note.setVisible(self.disc_id == lib.USA)
+        if self.disc_id == lib.PAL:
+            self.hd.setChecked(False)
+            self.hd.setEnabled(False)
+            self.remove.setEnabled(False)
+            self.hd_info.setText(self.t("Пакет HD-текстур предназначен только для диска USA."))
+            return
         digest = self.home / "hd/SHA256"
         self.hd.setEnabled(digest.is_file())
         self.remove.setEnabled(digest.is_file())
@@ -434,11 +477,15 @@ class Launcher(QWidget):
     def save(self):
         if self.ru:
             self.settings.setValue("ru", self.game_lang.currentData() == "ru")
-        for name, value in (("slot", self.slot.currentIndex()),
+        if self.disc_id == lib.USA:
+            self.settings.setValue("autoMods", self.auto.isChecked())
+            self.settings.setValue("hd", self.hd.isChecked())
+        else:
+            self.settings.setValue("GS9P6S/language", self.game_lang.currentData())
+        for name, value in ((self.slot_key, self.slot.currentIndex()),
                             ("scale", self.scale.currentIndex()+1), ("fullscreen", self.full.isChecked()),
                             ("surround", self.surround.isChecked()), ("perPixel", self.pixel.isChecked()),
-                            ("fast-load", self.fast.isChecked()), ("autoMods", self.auto.isChecked()),
-                            ("volume", self.volume.value()), ("hd", self.hd.isChecked())):
+                            ("fast-load", self.fast.isChecked()), ("volume", self.volume.value())):
             self.settings.setValue(name, value)
         for name, combo in self.keys.items():
             self.settings.setValue("key/" + name, combo.currentText())
@@ -447,7 +494,9 @@ class Launcher(QWidget):
         self.settings.sync()
 
     def start(self, action, archive=""):
-        if self.action or (action in ("game", "build") and not self.refresh_game()):
+        if self.action or (action in ("game", "build") and not self.refresh_game(require_build=action == "game")):
+            return
+        if self.disc_id == lib.PAL and action in ("ru", "hd", "get-ru", "get-hd", "update"):
             return
         self.save()
         env = QProcessEnvironment.systemEnvironment()
@@ -475,9 +524,11 @@ class Launcher(QWidget):
             env.insert("GCN_VOLUME", str(self.volume.value()))
             if self.surround.isChecked():
                 env.insert("GCN_AUDIO_CHANNELS", "6")
-            if self.game_lang.currentData() == "ru":
+            if self.disc_id == lib.PAL:
+                env.insert("GCN_LANGUAGE", self.game_lang.currentData())
+            elif self.game_lang.currentData() == "ru":
                 env.insert("GCN_MOD", str(self.ru))
-            if self.hd.isChecked():
+            if self.disc_id == lib.USA and self.hd.isChecked():
                 env.insert("GCN_HD_DIR", str(self.home / "hd"))
             program = self.binary
             args = [str(self.image), "--no-input-log", f"--scale={self.scale.currentIndex()+1}"]
@@ -497,8 +548,15 @@ class Launcher(QWidget):
         else:
             program = Path(sys.executable)
             args = [str(Path(lib.__file__)), action, str(self.home), archive or str(self.image)]
-            if action == "ru":
+            if action in ("ru", "hd"):
                 args.append(str(self.image))
+            elif action == "disc":
+                try:
+                    self.import_id = lib.packed_disc_id(Path(archive))
+                except (OSError, ValueError) as err:
+                    self.status.setText(self.t(str(err)))
+                    return
+                args.append(self.import_id)
         self.action = action
         self.log.clear()
         self.proc.setProcessEnvironment(env)
@@ -531,9 +589,9 @@ class Launcher(QWidget):
         self.lang.setEnabled(True)
         self.slot.setEnabled(True)
         if self.action == "disc" and code == 0:
-            self.image = self.home / lib.IMPORTED_ISO
+            self.image = lib.region_home(self.home, self.import_id) / (self.import_id + ".iso")
             self.settings.setValue("image", str(self.image))
-        self.refresh_game()
+        valid = self.refresh_game()
         self.refresh_card()
         if self.action == "game" and code == 42:
             self.tabs.setCurrentIndex(3)
@@ -554,7 +612,7 @@ class Launcher(QWidget):
             self.tabs.setCurrentIndex(0)
         elif self.action in ("build", "disc"):
             self.tabs.setCurrentIndex(0)
-        build = self.action == "disc" and not code and not self.binary.is_file()
+        build = self.action == "disc" and not code and valid and not self.play.isEnabled()
         self.action = ""
         if build:
             self.start("build")

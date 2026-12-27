@@ -1149,6 +1149,7 @@ static void pack_all(Batch& b) {
         const Cmd& c = b.cmds[i];
         uint32_t stride;
         uint8_t* dst = packed_dest(b, (uint32_t)i, c.vfirst, stride);
+        if (!dst) continue;  // Empty batch, no packed vertices or texture offsets.
         uint8_t* const first = dst;
         for (uint32_t v = c.vfirst; v < c.vfirst + c.vcount; v++, dst += stride) pack_vertex(b, v, dst, stride);
         line_point_tex_offset(b, (uint32_t)i, first, stride, c.vcount);
@@ -1876,6 +1877,16 @@ void copy_writebacks_land(uint32_t frames) {
     }
 }
 
+// GX scales the interval between the first and last scanlines on display copies.
+// The PAL game draws 480 rows but VI waits for 574 before presenting the frame.
+static constexpr uint32_t xfb_lines(uint32_t rows, uint32_t scale, bool inverse) {
+    if (!rows || !scale) return rows;
+    return 1 + (inverse ? (rows - 1) * 256 / scale : (rows - 1) * scale / 256);
+}
+static_assert(xfb_lines(480, 214, true) == 574);
+static_assert(xfb_lines(480, 256, false) == 480);
+static_assert(xfb_lines(240, 256, true) == 240);
+
 void renderer_efb_copy(uint32_t dest_addr, bool /*unused*/) {
     const uint32_t* bp = g_state.bp;
     uint32_t v = bp[0x52];
@@ -1889,6 +1900,7 @@ void renderer_efb_copy(uint32_t dest_addr, bool /*unused*/) {
     bool half = (v >> 9) & 1;
     cc.dst_w = half ? cc.src_w / 2 : cc.src_w;
     cc.dst_h = half ? cc.src_h / 2 : cc.src_h;
+    if (cc.to_xfb) cc.dst_h = xfb_lines(cc.dst_h, bp[0x4E] & 0x1FF, (v >> 10) & 1);
     uint32_t tf = (v >> 3) & 0xF;
     cc.format = tf / 2 + (tf & 1) * 8;
     if ((v >> 15) & 1) cc.format |= 0x10;
@@ -1908,8 +1920,8 @@ void renderer_efb_copy(uint32_t dest_addr, bool /*unused*/) {
         const Batch& cb = batch();
         for (size_t i = cb.cmds.size(); i-- > 0 && cb.cmds[i].type == CmdType::Draw;) draws++;
         fprintf(stderr, "[copy] f%u xfb=%d dest=%08X dst=%ux%u src=%ux%u@%u,%u fmt=%X clear=%d "
-                "half=%d pe=%06X pixfmt=%u depth=%d draws=%u seq=%u\n", g_frame_counter, cc.to_xfb, dest_addr, cc.dst_w, cc.dst_h,
-                cc.src_w, cc.src_h, cc.src_x, cc.src_y, cc.format, cc.clear, (int)half, v, bp[0x43] & 7, (int)cc.depth, draws, (uint32_t)g_draw_seq);
+                "half=%d pe=%06X yscale=%u lines=%u pixfmt=%u depth=%d draws=%u seq=%u\n", g_frame_counter, cc.to_xfb, dest_addr, cc.dst_w, cc.dst_h,
+                cc.src_w, cc.src_h, cc.src_x, cc.src_y, cc.format, cc.clear, (int)half, v, bp[0x4E], vi_display_height(), bp[0x43] & 7, (int)cc.depth, draws, (uint32_t)g_draw_seq);
     }
     if (!cc.to_xfb) cc.tex_id = texture_register_efb_copy(dest_addr, cc.dst_w, cc.dst_h, cc.format);
     // In the GCN_MTXLOG dump, so the draws it lists can be read against the pass

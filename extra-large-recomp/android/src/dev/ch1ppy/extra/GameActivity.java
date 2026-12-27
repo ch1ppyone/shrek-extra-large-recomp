@@ -75,10 +75,16 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
                 }
             }
             try {
+                int language = getIntent().getIntExtra("palLanguage", 0);
+                String[] languages = {"en", "de", "fr", "es", "it"};
+                if (language > 0 && language <= languages.length)
+                    Os.setenv("GCN_LANGUAGE", languages[language - 1], true);
                 save = new SaveCard(getFilesDir(), slot);
                 save.backup();
                 String error = nativeRun(disc.getPath(), save.card.getParent(), scale, textures, widescreen);
                 runOnUiThread(() -> done(error));
+            } catch (ErrnoException e) {
+                runOnUiThread(() -> done(e.getMessage()));
             } catch (IOException e) {
                 runOnUiThread(() -> done("Карта памяти. " + e.getMessage()));
             }

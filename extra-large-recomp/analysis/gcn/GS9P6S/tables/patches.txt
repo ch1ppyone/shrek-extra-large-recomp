@@ -1,0 +1,10 @@
+# GS9P6S, SHA-1 11735321a44712d68279ee004effc1ab125bf8e0.
+# abort and exit leave cleanup to their original callers. This OS hook never returns.
+8003518C guest_request_exit(c->r[3]);
+
+# Final transfer to the apploader in __OSBootDol. The initial SDK reset still
+# runs OSResetSystem. Only the two game calls after the 0x178-byte copy at
+# 80004AB4 are redirected early, according to their respective r3/r4/r5 tuples.
+8003FF3C guest_request_warm_boot();
+80004ACC guest_request_card_manager();
+80004AE0 guest_request_stage_reset();

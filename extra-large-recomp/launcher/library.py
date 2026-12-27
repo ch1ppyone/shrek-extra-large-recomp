@@ -31,13 +31,38 @@ RU_FILES = tuple(name + ".lmp" for name in (
 RU_ASSETS = sorted((*RU_FILES, "cinema.bin"))
 RU_MANIFEST = "".join(f"shrek/media/{name}\n" for name in RU_FILES).encode("ascii")
 EXE = "shrek.exe" if os.name == "nt" else "shrek"
-DOL_SHA1 = "ee002e65d380f4ecfc9e1494487ec44f819ebec1"
+USA, PAL = "GS9E6S", "GS9P6S"
+DISCS = {
+    USA: (3966368, "ee002e65d380f4ecfc9e1494487ec44f819ebec1"),
+    PAL: (3936640, "11735321a44712d68279ee004effc1ab125bf8e0"),
+}
+WRONG_DISC = "Нужен диск GameCube USA (GS9E6S) или PAL (GS9P6S)."
+PAL_MOD_NOTE = "Пять языков диска PAL. Русский перевод и HD-текстуры доступны только для USA."
 DISC_SIZE = 1459978240
-IMPORTED_ISO = "GS9E6S.iso"
+IMPORTED_ISO = USA + ".iso"
 KEY = re.compile(r"[0-9a-f]{16}-(?:[0-689]|10|14)-([1-9][0-9]{0,3})x([1-9][0-9]{0,3})-(?:[1-9]|1[01])\.png")
 
 
+def region_home(home, disc_id):
+    """Keep the original USA library, including cards and backups, in place."""
+    return home / PAL if disc_id == PAL else home
+
+
+def matches_build(path, disc_id):
+    # boot.cpp and input_log.cpp embed the runtime's NUL-terminated GCN_DISC_ID.
+    # Check even a manually copied binary before opening or backing up a card.
+    tag = disc_id.encode("ascii") + b"\0"
+    with contextlib.suppress(OSError), path.open("rb") as stream:
+        tail = b""
+        while chunk := stream.read(1 << 20):
+            if tag in chunk or tag in tail + chunk[:len(tag)-1]:
+                return True
+            tail = chunk[1 - len(tag):]
+    return False
+
+
 def verify_image(path):
+    """Identify an ISO/CISO by both its header and the matching DOL revision."""
     sys.path.insert(0, str(RUNTIME / "recomp"))
     try:
         from dol import DiscImage
@@ -51,35 +76,40 @@ def verify_image(path):
         if block:
             image.f.seek(8)
             flags = image.f.read(0x8000 - 8)
-            if (not 65536 <= block <= 33554432 or block & (block - 1) or max(flags) > 1
-                    or path.stat().st_size != 0x8000 + len(image.map) * block):
+            if not 65536 <= block <= 33554432 or block & (block - 1) or max(flags) > 1:
                 raise ValueError("Повреждён заголовок CISO или отсутствуют блоки.")
+            # NKit v2 may append metadata after the last stored block. It is
+            # outside the block map and must never count as missing disc data.
+            end = 0x8000 + len(image.map) * block
+            extra = path.stat().st_size - end
+            if extra:
+                image.f.seek(end)
+                tail = image.f.read(20)
+                if extra != 0x240 or tail[:8] != b"NKIT  v2" or int.from_bytes(tail[12:20], "big") != DISC_SIZE:
+                    raise ValueError("Повреждён заголовок CISO или отсутствуют блоки.")
         elif path.stat().st_size != DISC_SIZE:
-            raise ValueError("Нужен полный ISO USA или CISO.")
+            raise ValueError("Нужен полный ISO или CISO.")
         hdr = image.read(0, 0x440)
-        if hdr[:6] != b"GS9E6S" or hdr[28:32] != bytes.fromhex("c2339f3d"):
-            raise ValueError("Нужен диск GameCube USA (GS9E6S).")
+        disc_id = hdr[:6].decode("ascii", "replace")
+        if disc_id not in DISCS or hdr[28:32] != bytes.fromhex("c2339f3d"):
+            raise ValueError(WRONG_DISC)
         offset = int.from_bytes(hdr[0x420:0x424], "big")
-        size = 3966368  # Exact main.dol size for the supported revision.
+        size, expected = DISCS[disc_id]
         if offset + size > DISC_SIZE:
             raise ValueError("Смещение DOL выходит за пределы диска.")
         dol = image.read(offset, size)
-        if hashlib.sha1(dol).hexdigest() != DOL_SHA1:
+        if hashlib.sha1(dol).hexdigest() != expected:
             raise ValueError("Другая ревизия main.dol или повреждённый образ.")
-        return dol
+        return disc_id
 
 
 def dtk():
     return shutil.which("dtk") or ROOT / "tools/decomp-toolkit/target/release/dtk"
 
 
-def import_disc(home, source):
-    """Convert a compressed disc privately and publish only a verified ISO."""
-    target = home / IMPORTED_ISO
+def packed_disc_id(source):
     if not source.is_file():
         raise ValueError("Выберите свой образ ISO, CISO, RVZ или WIA.")
-    if target.exists() and source.samefile(target):
-        raise ValueError("Исходный образ и файл назначения совпадают.")
     # RVZ and WIA share these fields. Reject other discs before allocating an ISO.
     with source.open("rb") as stream:
         header = stream.read(0x5E)
@@ -87,12 +117,26 @@ def import_disc(home, source):
             int.from_bytes(header[0x24:0x2C], "big") != DISC_SIZE or
             int.from_bytes(header[0x2C:0x34], "big") != source.stat().st_size):
         raise ValueError("Неверный размер или заголовок RVZ/WIA.")
-    if header[0x58:] != b"GS9E6S":
-        raise ValueError("Нужен диск GameCube USA (GS9E6S).")
+    disc_id = header[0x58:].decode("ascii", "replace")
+    if disc_id not in DISCS:
+        raise ValueError(WRONG_DISC)
+    return disc_id
+
+
+def import_disc(home, source, expected=None):
+    """Convert a compressed disc privately and publish only a verified ISO."""
+    disc_id = packed_disc_id(source)
+    if expected is not None and disc_id != expected:
+        raise ValueError(WRONG_DISC)
+    home = region_home(home, disc_id)
+    home.mkdir(parents=True, exist_ok=True)
+    target = home / (disc_id + ".iso")
+    if target.exists() and source.samefile(target):
+        raise ValueError("Исходный образ и файл назначения совпадают.")
     if shutil.disk_usage(home).free < DISC_SIZE:
         raise ValueError("Для импорта нужно 1,46 ГБ свободного места.")
     with tempfile.TemporaryDirectory(dir=home) as staging:
-        output = Path(staging) / IMPORTED_ISO
+        output = Path(staging) / target.name
         try:
             subprocess.run([dtk(), "disc", "convert", source, output], check=True,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -100,7 +144,8 @@ def import_disc(home, source):
             raise ValueError("Для импорта RVZ/WIA установите dtk.") from e
         except subprocess.CalledProcessError as e:
             raise ValueError("DTK не смог распаковать образ. Проверьте файл и свободное место.") from e
-        verify_image(output)
+        if verify_image(output) != disc_id:
+            raise ValueError(WRONG_DISC)
         with output.open("r+b") as stream:
             os.fsync(stream.fileno())
         output.replace(target)
@@ -108,17 +153,19 @@ def import_disc(home, source):
 
 def prepare(home, image):
     """Build outside the source tree. Replace the playable copy only after a successful link."""
-    verify_image(image)
+    disc_id = verify_image(image)
+    home = region_home(home, disc_id)
     home.mkdir(parents=True, exist_ok=True)
     build = home / "build"
-    symbols = PORT / "analysis/dtk/GS9E6S.map"
     # An upgraded installer may live in a different directory.
     cache = build / "CMakeCache.txt"
     if cache.is_file() and f"CMAKE_HOME_DIRECTORY:INTERNAL={PORT.as_posix()}" not in cache.read_text(errors="replace").splitlines():
         build = home / ("build-" + hashlib.sha256(str(PORT).encode()).hexdigest()[:12])
     subprocess.run(["cmake", "-S", PORT, "-B", build, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
-                    f"-DGAME_ISO={image}", f"-DSHREK_SYMBOLS={symbols}"], check=True)
+                    f"-DGAME_ISO={image}"], check=True)
     subprocess.run(["cmake", "--build", build, "--target", "shrek", "-j", "4"], check=True)
+    if not matches_build(build / EXE, disc_id):
+        raise ValueError("Сборка не соответствует региону диска.")
     tmp = home / (EXE + ".new")
     shutil.copy2(build / EXE, tmp)
     tmp.replace(home / EXE)
@@ -328,10 +375,15 @@ if __name__ == "__main__":
     import releases, ru_patch
     action, root, path, *extra = sys.argv[1:]
     try:
+        # A selected disc may have been replaced since the launcher opened.
+        if action in ("get-ru", "get-hd", "update", "ru", "hd"):
+            disc = Path(extra[0] if extra else "") if action in ("ru", "hd") else Path(path)
+            if disc.is_file() and verify_image(disc) == PAL:
+                raise ValueError(PAL_MOD_NOTE)
         if action == "build":
             prepare(Path(root), Path(path))
         elif action == "disc":
-            import_disc(Path(root), Path(path))
+            import_disc(Path(root), Path(path), *extra)
         elif action == "hd":
             print("SHA-256", install_hd(Path(root), Path(path)))
         elif action == "ru":

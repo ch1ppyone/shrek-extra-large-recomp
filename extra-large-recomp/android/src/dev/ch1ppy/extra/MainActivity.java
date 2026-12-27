@@ -47,17 +47,19 @@ public class MainActivity extends Activity {
     private Button pick, play, pickHd, cards, pickRu, downloadRu, downloadHd;
     private Switch hd;
     private File disc;
-    private boolean busy, ready, english;
+    private boolean busy, ready, english, pal;
     private String current = "";
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getPreferences(MODE_PRIVATE);
         english = prefs.getInt("language", 2) == 2;
+        pal = getPackageName().endsWith(".pal");
         disc = new File(getFilesDir(), "game.iso");
         layout();
         if (disc.exists()) prepare(null, PICK_DISC);
-        else show("Выберите свой образ диска США (GS9E6S). Копия займёт до 1,5 ГБ.");
+        else show(pal ? "Выберите свой образ диска Европы (GS9P6S). Копия займёт до 1,5 ГБ."
+                      : "Выберите свой образ диска США (GS9E6S). Копия займёт до 1,5 ГБ.");
     }
 
     @Override public void onConfigurationChanged(Configuration config) {
@@ -90,8 +92,10 @@ public class MainActivity extends Activity {
         else body.addView(panel);
         text("Shrek Extra Large", wide ? 24 : 28, 0xfff4f6e8).setTypeface(Typeface.DEFAULT_BOLD);
         options(tr("Язык интерфейса", "Interface language"), "language", "Русский", "English");
-        boolean installed = RussianPack.installed(new File(getFilesDir(), "ru"));
-        if (installed) {
+        boolean installed = !pal && RussianPack.installed(new File(getFilesDir(), "ru"));
+        if (pal) {
+            options(tr("Язык игры", "Game language"), "palLanguage", "English", "Deutsch", "Français", "Español", "Italiano");
+        } else if (installed) {
             options(tr("Язык игры · перевод частичный", "Game language · partial Russian translation"),
                     "gameLanguage", "English", "Русский");
         } else {
@@ -103,7 +107,7 @@ public class MainActivity extends Activity {
         panel.addView(progress);
         pick = button(tr("Выбрать ISO или CISO", "Choose ISO or CISO"), v -> choose(PICK_DISC));
         play = button(tr("Играть", "Play"), v -> {
-            boolean textures = hd.isEnabled() && hd.isChecked();
+            boolean textures = !pal && hd.isEnabled() && hd.isChecked();
             busy = true;
             show("Запуск игры…");
             startActivityForResult(new Intent(this, GameActivity.class)
@@ -111,15 +115,18 @@ public class MainActivity extends Activity {
                     .putExtra("hd", textures)
                     .putExtra("ru", installed && prefs.getInt("gameLanguage", 1) == 2)
                     .putExtra("english", english)
+                    .putExtra("palLanguage", pal ? prefs.getInt("palLanguage", 1) : 0)
                     .putExtra("widescreen", prefs.getInt("aspect", 1) == 2)
                     .putExtra("scale", prefs.getInt("scale", 1)), PLAY);
         });
         play.setBackgroundTintList(ColorStateList.valueOf(LIME));
         play.setTextColor(INK);
-        pickRu = button(installed ? tr("Обновить перевод RU из ZIP", "Update Russian translation from ZIP")
-                                   : tr("Импортировать перевод RU из ZIP", "Import partial Russian translation from ZIP"),
-                v -> choose(PICK_RU));
-        downloadRu = downloadButton(PICK_RU, installed, ModRelease.RU);
+        if (!pal) {
+            pickRu = button(installed ? tr("Обновить перевод RU из ZIP", "Update Russian translation from ZIP")
+                                       : tr("Импортировать перевод RU из ZIP", "Import partial Russian translation from ZIP"),
+                    v -> choose(PICK_RU));
+            downloadRu = downloadButton(PICK_RU, installed, ModRelease.RU);
+        }
         text(tr("Касания или геймпад. Нажмите «Назад» для паузы и выхода.",
                 "Use touch or a gamepad. Press Back to pause or quit."), 14, 0xffa4b9ae);
         if (wide) {
@@ -132,6 +139,7 @@ public class MainActivity extends Activity {
         cards = button(tr("Перенос карты и резервные копии", "Card transfer and backups"), v -> manageCards());
         options(tr("Масштаб рендера", "Render scale"), "scale", "1×", "2×", "3×");
         options(tr("Формат экрана", "Aspect ratio"), "aspect", "4:3", "16:9");
+        if (pal) return;
         hd = new Switch(this);
         hd.setText(tr("Текстуры 4×", "4× textures"));
         hd.setMinHeight(dp(48));
@@ -192,7 +200,7 @@ public class MainActivity extends Activity {
     private void options(String label, String key, String... values) {
         RadioGroup group = new RadioGroup(this);
         Configuration config = getResources().getConfiguration();
-        boolean stacked = config.screenWidthDp < 310 * config.fontScale;
+        boolean stacked = values.length > 3 || config.screenWidthDp < 310 * config.fontScale;
         group.setOrientation(stacked ? RadioGroup.VERTICAL : RadioGroup.HORIZONTAL);
         text(label, 14, LIME);
         for (int i = 0; i < values.length; i++) {
@@ -241,7 +249,7 @@ public class MainActivity extends Activity {
                 }
                 startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
                         .addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream")
-                        .putExtra(Intent.EXTRA_TITLE, "GS9E6S-slot" + slot + ".raw"), EXPORT);
+                        .putExtra(Intent.EXTRA_TITLE, (pal ? "GS9P6S-slot" : "GS9E6S-slot") + slot + ".raw"), EXPORT);
             } else {
                 File[] copies = SaveCard.history(getFilesDir(), slot)
                         .listFiles((dir, name) -> name.matches("[a-f0-9]{64}\\.raw"));
@@ -321,12 +329,14 @@ public class MainActivity extends Activity {
         status.setText(UiText.message(message, english));
         status.post(() -> status.requestRectangleOnScreen(new Rect(0, 0, status.getWidth(), status.getHeight())));
         pick.setEnabled(!busy);
-        pickRu.setEnabled(!busy);
-        downloadRu.setEnabled(ready && !busy);
-        downloadHd.setEnabled(!busy);
         cards.setEnabled(!busy);
-        pickHd.setEnabled(!busy);
-        hd.setEnabled(!busy && HdPack.installed(getFilesDir()));
+        if (!pal) {
+            pickRu.setEnabled(!busy);
+            downloadRu.setEnabled(ready && !busy);
+            downloadHd.setEnabled(!busy);
+            pickHd.setEnabled(!busy);
+            hd.setEnabled(!busy && HdPack.installed(getFilesDir()));
+        }
         play.setEnabled(ready && !busy);
         play.setAlpha(play.isEnabled() ? 1f : .45f);
         progress.setVisibility(busy ? View.VISIBLE : View.GONE);
@@ -390,12 +400,12 @@ public class MainActivity extends Activity {
                 } else {
                     if (source != null) {
                         copy(source, stage, 1500L << 20, null);
-                        DiscImage.verify(stage);
+                        DiscImage.verify(stage, pal);
                         Files.move(stage.toPath(), disc.toPath(), StandardCopyOption.ATOMIC_MOVE);
                     } else {
-                        DiscImage.verify(disc);
+                        DiscImage.verify(disc, pal);
                     }
-                    message = "GS9E6S  ·  США  ·  main.dol проверен";
+                    message = pal ? "GS9P6S  ·  Европа  ·  main.dol проверен" : "GS9E6S  ·  США  ·  main.dol проверен";
                 }
                 ok = true;
             } catch (IOException | RuntimeException e) {

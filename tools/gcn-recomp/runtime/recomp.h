@@ -119,6 +119,7 @@ uint32_t vm_translate(uint32_t ea, int write);
 void guest_request_warm_boot();
 void guest_request_stage_reset();
 void guest_request_card_manager();
+void guest_request_exit(uint32_t status);
 #define GCN_VM_LO 0x02000000u
 static inline uint32_t guest_off(uint32_t a) {
     if (GCN_UNLIKELY(a - GCN_VM_LO < 0x80000000u - GCN_VM_LO)) return vm_translate(a, 0);

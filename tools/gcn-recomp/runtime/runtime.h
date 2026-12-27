@@ -148,8 +148,17 @@ struct HostThread;
 HostThread* host_current();
 CPU* cpu_current();
 uint32_t boot_load(const char* iso_path);
-enum class BootRequest { None, Stage, CardManager };
+enum class BootRequest { None, Stage, CardManager, Exit, Failure };
 constexpr int CARD_MANAGER_EXIT = 42;
+// A negative value keeps the frontend running. Reserve 42 for the card manager.
+constexpr int boot_exit_code(BootRequest request) {
+    switch (request) {
+        case BootRequest::CardManager: return CARD_MANAGER_EXIT;
+        case BootRequest::Exit: return 0;
+        case BootRequest::Failure: return 1;
+        default: return -1;
+    }
+}
 void boot_request_reload(BootRequest request);
 BootRequest boot_reload_if_requested();
 void threads_prepare_reboot();
