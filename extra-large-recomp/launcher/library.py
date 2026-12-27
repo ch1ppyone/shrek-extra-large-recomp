@@ -15,6 +15,8 @@ import zlib
 PORT = Path(__file__).resolve().parents[1]
 ROOT = PORT.parent
 RUNTIME = ROOT / "tools/gcn-recomp"
+BUNDLED = os.name == "nt" and Path(sys.executable).parent == ROOT / "python"
+NO_CONSOLE = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 DEV_BUILD = ROOT / "workspace/builds/build" / ("windows-x64" if os.name == "nt" else "gcn-native-current")
 RU = ROOT / "mods/ru"
 RU_PACK_SHA256 = "8026f9bc97eeea21a272a73e832b5aa373447faebf6863b08aac0f4e5bdcc6cf"
@@ -109,6 +111,8 @@ def verify_image(path):
 
 
 def dtk():
+    if BUNDLED:
+        return ROOT / "python/dtk.exe"
     return shutil.which("dtk") or ROOT / "tools/decomp-toolkit/target/release/dtk"
 
 
@@ -143,7 +147,7 @@ def import_disc(home, source, expected=None):
     with tempfile.TemporaryDirectory(dir=home) as staging:
         output = Path(staging) / target.name
         try:
-            subprocess.run([dtk(), "disc", "convert", source, output], check=True,
+            subprocess.run([dtk(), "disc", "convert", source, output], check=True, creationflags=NO_CONSOLE,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except FileNotFoundError as e:
             raise ValueError("Для импорта RVZ/WIA установите dtk.") from e
@@ -156,19 +160,51 @@ def import_disc(home, source, expected=None):
         output.replace(target)
 
 
+def windows_tools(root):
+    """Use only the private kit and the Windows system directories for compilation."""
+    tools = root / "tools"
+    llvm = tools / "llvm/bin"
+    cmake = tools / "cmake/bin/cmake.exe"
+    paths = {
+        "CMAKE_MAKE_PROGRAM": tools / "ninja.exe",
+        "CMAKE_C_COMPILER": llvm / "clang.exe",
+        "CMAKE_CXX_COMPILER": llvm / "clang++.exe",
+        "CMAKE_RC_COMPILER": llvm / "windres.exe",
+        "Python3_EXECUTABLE": root / "python/python.exe",
+    }
+    sdl = tools / "sdl"
+    # Without the built marker upstream CMake would try to replace SDL online.
+    for path in (cmake, *paths.values(), sdl / "built", sdl / "lib/libSDL2.a"):
+        if not path.is_file():
+            raise ValueError(f"{path.name} — " + ("переустановите лаунчер." if os.getenv("SHREK_UI") == "ru"
+                                                  else "please reinstall the launcher."))
+    system = Path(os.environ["SystemRoot"])
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("CMAKE_", "PYTHON"))
+           and k not in ("CC", "CXX", "CFLAGS", "CXXFLAGS", "LDFLAGS", "INCLUDE", "LIB", "LIBPATH")}
+    env["PATH"] = os.pathsep.join(map(str, (llvm, cmake.parent, tools, root / "python", system / "System32", system)))
+    flags = [f"-D{k}:FILEPATH={p.as_posix()}" for k, p in paths.items()]
+    flags += [f"-DGCN_SDL2_PREFIX:PATH={sdl.as_posix()}", "-DGCN_OPENXR=OFF",
+              "-DCMAKE_EXE_LINKER_FLAGS=-static"]
+    return cmake, flags, env
+
+
 def prepare(home, image):
     """Build outside the source tree. Replace the playable copy only after a successful link."""
     disc_id = verify_image(image)
     home = region_home(home, disc_id)
     home.mkdir(parents=True, exist_ok=True)
-    build = home / "build"
+    cmake, flags, env = windows_tools(ROOT) if BUNDLED else ("cmake", [], None)
+    build = home / ("build-win64" if BUNDLED else "build")
     # An upgraded installer may live in a different directory.
     cache = build / "CMakeCache.txt"
     if cache.is_file() and f"CMAKE_HOME_DIRECTORY:INTERNAL={PORT.as_posix()}" not in cache.read_text(errors="replace").splitlines():
         build = home / ("build-" + hashlib.sha256(str(PORT).encode()).hexdigest()[:12])
-    subprocess.run(["cmake", "-S", PORT, "-B", build, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
-                    f"-DGAME_ISO={image}"], check=True)
-    subprocess.run(["cmake", "--build", build, "--target", "shrek", "-j", "4"], check=True)
+    options = dict(check=True, env=env, creationflags=NO_CONSOLE)
+    if BUNDLED:
+        options.update(stdin=subprocess.DEVNULL, stdout=sys.stdout, stderr=sys.stderr)
+    subprocess.run([cmake, "-S", PORT, "-B", build, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
+                    f"-DGAME_ISO={image}", *flags], **options)
+    subprocess.run([cmake, "--build", build, "--target", "shrek", "-j", "4"], **options)
     if not matches_build(build / EXE, disc_id):
         raise ValueError("Сборка не соответствует региону диска.")
     tmp = home / (EXE + ".new")

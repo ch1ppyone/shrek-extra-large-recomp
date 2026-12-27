@@ -1,6 +1,7 @@
 """Desktop launcher. The game and long-running setup tasks have separate processes."""
 from datetime import datetime
 import os
+import re
 from pathlib import Path
 import shutil
 import sys
@@ -381,6 +382,8 @@ class Launcher(QWidget):
         installed = ok and lib.matches_build(self.binary, disc_id)
         if ok and not installed and self.binary.is_file():
             self.version.setText(self.t("Сборка не соответствует региону диска."))
+        elif lib.BUNDLED and not installed:
+            self.version.setText(self.t("Всё для первого запуска уже установлено."))
         else:
             self.version.setText(self.t("Локальная сборка готова" if installed else "Для первой сборки нужны CMake, Ninja, компилятор и SDL2."))
         self.build.setText(self.t("Пересобрать" if installed else "Собрать игру"))
@@ -597,7 +600,7 @@ class Launcher(QWidget):
                 args.append("--fast-load")
         else:
             program = Path(sys.executable)
-            args = [str(Path(lib.__file__)), action, str(self.home), archive or str(self.image)]
+            args = ["-X", "utf8", "-B", str(Path(lib.__file__)), action, str(self.home), archive or str(self.image)]
             if action in ("ru", "hd"):
                 args.append(str(self.image))
             elif action == "disc":
@@ -622,7 +625,7 @@ class Launcher(QWidget):
                                     "ru":"Установка перевода…",
                                     "archive":"Распаковка и проверка диска…", "disc":"Распаковка и проверка диска…"}[status]))
         if action != "game":
-            self.tabs.setCurrentIndex(4)
+            self.tabs.setCurrentIndex(0 if lib.BUNDLED and action in ("build", "archive", "disc") else 4)
 
     def output(self):
         # Archive imports return a single filename. Read it once when the worker exits.
@@ -630,6 +633,11 @@ class Launcher(QWidget):
             data = bytes(self.proc.readAllStandardOutput())
             if data:
                 self.log.appendPlainText(data.decode("utf-8", "replace").rstrip())
+                if self.action == "build":
+                    steps = re.findall(rb"\[(\d+)/(\d+)\]", data)
+                    if steps and int(steps[-1][1]):
+                        done, total = map(int, steps[-1])
+                        self.status.setText(f"{self.t('Сборка…')}  {min(99, 100 * done // total)} %")
 
     def error(self, code):
         if code == QProcess.ProcessError.FailedToStart:
@@ -707,6 +715,8 @@ def main():
         return 1
     window = Launcher(home)
     window.show()
+    if len(sys.argv) == 2 and Path(sys.argv[1]).suffix.lower() in DISC_TYPES:
+        window.open_disc(Path(sys.argv[1]))
     return app.exec()
 
 

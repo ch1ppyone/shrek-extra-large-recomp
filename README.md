@@ -24,6 +24,16 @@
 
 ## Quick start
 
+### Windows 10 and 11 x64
+
+1. Download **Shrek-Extra-Large-Launcher-x64.exe** from the [Windows launcher prerelease](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/launcher-v0.2.0-alpha.1). Run it and leave **Open the launcher** checked.
+2. Drop your USA or European game image into the window. An ISO, CISO, RVZ, WIA or an unencrypted ZIP or 7z with one ISO or CISO works. Keep a directly selected ISO or CISO available for play.
+3. Wait for the first local build, then press **Play**. English is the default. The other disc works in the same launcher and gets its own saves.
+
+The installer includes the build tools and runs under your Windows account. You can install, build and play offline. The preview is unsigned. Compare the file's SHA-256 with the value on the release page before running it.
+
+### From source on desktop
+
 1. Download the [source ZIP](https://github.com/ch1ppyone/shrek-extra-large-recomp/archive/refs/heads/main.zip) or clone this repository. Extract the entire folder to a writable location.
 2. Install the [build requirements for your system](docs/BUILD.md). Open **Start.command** on macOS, **Start.cmd** on Windows or run **sh Start.sh** on Linux.
 3. Drop your ISO or CISO onto the launcher, or select **Browse**. A ZIP or 7z containing one disc also works on [supported systems](docs/BUILD.md#disc-formats). The launcher identifies the disc, checks its executable and builds the game on first use.
@@ -38,7 +48,7 @@ Updating an existing installation? Select **Game → Rebuild** once after updati
 | Target | Current build | Start here |
 | --- | --- | --- |
 | macOS · Apple Silicon | Native desktop build and launcher tested | [macOS](docs/BUILD.md#macos) |
-| Windows · x64 | Cross-compiled from macOS, native Windows testing pending | [Windows](docs/BUILD.md#windows) |
+| Windows · x64 | Per-user installer and offline build tested in Wine. Native Windows testing pending | [Windows](docs/BUILD.md#windows) |
 | Linux · x86-64 | Docker build verified, Steam Deck testing pending | [Linux and Steam Deck](docs/BUILD.md#linux-and-steam-deck) |
 | Android · ARM64 | One local APK, both discs boot on the Android 16 emulator. Physical device testing pending | [Android](docs/BUILD.md#android) |
 

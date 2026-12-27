@@ -11,11 +11,11 @@ The build selects a symbol map from the disc ID and checks the SHA-1 of the extr
 | USA | GS9E6S | 3,966,368 | `ee002e65d380f4ecfc9e1494487ec44f819ebec1` |
 | Europe | GS9P6S | 3,936,640 | `11735321a44712d68279ee004effc1ab125bf8e0` |
 
-On desktop, drop an ISO, CISO, ZIP or 7z onto the launcher. Each archive must contain a single ISO or CISO and have no password. ZIP supports Store and Deflate. For 7z, macOS uses the built-in tar. Windows can use 7-Zip or a compatible system tar. Linux needs 7zz, 7z or bsdtar. Allow up to 1.5 GB for extraction. The launcher keeps the verified image in your library. You can switch back without unpacking it again.
+On desktop, drop an ISO, CISO, ZIP or 7z onto the launcher. Each archive must contain a single ISO or CISO and have no password. ZIP supports Store and Deflate. For 7z, macOS uses the built-in tar. The Windows installer includes 7-Zip. Windows source builds can use 7-Zip or a compatible system tar. Linux needs 7zz, 7z or bsdtar. Allow up to 1.5 GB for extraction. The launcher keeps the verified image in your library. You can switch back without unpacking it again.
 
-Use ISO or CISO for the command line and Android. The desktop launcher also converts RVZ and WIA when [dtk](https://github.com/encounter/decomp-toolkit) is on PATH. Allow 1.46 GB of additional space for conversion.
+Use ISO or CISO for the command line and Android. The desktop launcher also converts RVZ and WIA with [dtk](https://github.com/encounter/decomp-toolkit), bundled in the Windows installer or available on PATH for source builds. Allow 1.46 GB of additional space for conversion.
 
-## Desktop requirements
+## Desktop source requirements
 
 Install Python 3.11 or newer, CMake 3.20 or newer, Ninja, and a C++20 compiler. The start script creates a local virtual environment and installs PyQt6 if needed. The first dependency installation requires internet access. Once installed, pass `--check` to the start script to test the toolchain and launcher without opening your game.
 
@@ -30,6 +30,10 @@ brew install python cmake ninja pkg-config sdl2
 
 ### Windows
 
+For offline play on x64, use the [installer](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/launcher-v0.2.0-alpha.1) and skip the source requirements. Setup writes to `%LOCALAPPDATA%\Programs\ShrekXL` and creates desktop and Start menu shortcuts. It leaves the system PATH unchanged. The separate `%LOCALAPPDATA%\ShrekExtraLarge` library contains the local builds, imported images, settings and memory cards. Removing the launcher from Windows Settings preserves the library. Reinstall under the same account to use those saves again.
+
+For a **source build**, follow the steps below.
+
 Install Visual Studio 2022 Build Tools with **Desktop development with C++** and a Windows SDK. Make Python, CMake and Ninja available on PATH. Open **Start.cmd**. CMake fetches and builds SDL2 on the first run.
 
 To cross-compile from macOS with MinGW-w64, run the following command. The output is under **workspace/builds/build/windows-x64**.
@@ -37,6 +41,16 @@ To cross-compile from macOS with MinGW-w64, run the following command. The outpu
 ```sh
 sh extra-large-recomp/scripts/build-windows.sh "/path/to/game.iso"
 ```
+
+#### Packaging the Windows installer
+
+Maintainers can build the installer from this checkout on macOS or Linux using Python 3.11+, curl, 7zz or 7z, FFmpeg and NSIS 3 with Modern UI 2.
+
+```sh
+python3 -B extra-large-recomp/packaging/windows/build.py
+```
+
+The first packaging run downloads the pinned Windows dependencies and verifies their SHA-256 hashes. Subsequent runs reuse the checked cache under `workspace/builds/build/win-cache`. The output under `workspace/builds/build/public` contains the installer and its checksum. Packaging uses an explicit list of source files. It does not need a disc or include a compiled game.
 
 ### Linux and Steam Deck
 

@@ -76,6 +76,8 @@ def _zip(archive, output):
 
 
 def _tool():
+    if lib.BUNDLED:
+        return str(lib.ROOT / "tools/7za.exe"), False
     if sys.platform == "darwin":
         return "/usr/bin/tar", True
     for name in ("7zz", "7z", "bsdtar"):
@@ -92,7 +94,7 @@ def _tool():
 
 @contextlib.contextmanager
 def _stdout(args):
-    with subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+    with subprocess.Popen(args, creationflags=lib.NO_CONSOLE, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL) as proc:
         try:
             yield proc.stdout

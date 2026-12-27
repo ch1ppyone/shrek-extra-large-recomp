@@ -50,6 +50,7 @@ TEXT = {
     "DOL проверен": "DOL verified", "Локальная сборка готова": "Local build ready",
     "Для первой сборки нужны CMake, Ninja, компилятор и SDL2.": "The first build needs CMake, Ninja, a compiler and SDL2.",
     "Соберите игру": "Build the game to begin",
+    "Всё для первого запуска уже установлено.": "Everything needed for first launch is included.",
     "Готово к запуску": "Ready to play", "Выберите диск для начала": "Select a disc to begin",
     "Выберите образ или архив с игрой": "Select a game image or archive", "На диске": "On disk", "Новая карта": "New card",
     "Замена карты": "Replace card", "Заменить выбранную карту? Текущая версия останется в резервных копиях.": "Replace this card? The current version will be backed up.",

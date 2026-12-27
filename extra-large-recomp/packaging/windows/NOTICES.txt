@@ -1,0 +1,26 @@
+Shrek Extra Large Recompiled
+This private preview builds the game locally from your own USA or European disc.
+Keep your game image and compiled game private. Game files and saves are stored
+separately from the launcher and survive uninstallation.
+
+Source and build instructions
+https://github.com/ch1ppyone/shrek-extra-large-recomp
+
+Bundled tools and license locations
+* gcn-recomp and glad - tools/gcn-recomp/LICENSE and LICENSE-APACHE.
+  Khronos notices are in the headers under tools/gcn-recomp/runtime/gx.
+* CPython - python/LICENSE.txt and https://www.python.org/
+* PyQt6, PyQt6-sip and Qt 6 - python/*.dist-info. Qt is loaded dynamically.
+  https://www.riverbankcomputing.com/software/pyqt/ and https://www.qt.io/
+  Qt source https://download.qt.io/official_releases/qt/
+  PyQt6 source https://pypi.org/project/PyQt6/#files
+* Microsoft Visual C++ runtime DLLs are supplied with CPython and Qt.
+* LLVM-MinGW - tools/llvm/LICENSE.TXT and x86_64-w64-mingw32/share/mingw32/COPYING.
+  https://github.com/mstorsjo/llvm-mingw
+* CMake - tools/cmake/doc/cmake/Copyright.txt, https://cmake.org/
+* Ninja - tools/ninja-LICENSE.txt, https://ninja-build.org/
+* SDL 2 - tools/sdl/share/licenses/SDL2/LICENSE.txt, https://www.libsdl.org/
+* 7-Zip Extra 26.06 - tools/7-Zip-LICENSE.txt
+  Source https://github.com/ip7z/7zip/releases/download/26.06/7z2606-src.tar.xz
+* decomp-toolkit 1.9.1 - python/DTK-LICENSE.txt, https://github.com/encounter/decomp-toolkit
+* Installer created with NSIS, https://nsis.sourceforge.io/

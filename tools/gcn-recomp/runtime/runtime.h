@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <ctime>
 #include <cstdio>
+#include <cstdlib>
 #include <cstdarg>
 #include <string>
 #include <functional>
