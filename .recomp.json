@@ -1,0 +1,18 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Shrek Extra Large",
+  "system": "GameCube",
+  "type": "recomp",
+  "original": {
+    "region": "USA",
+    "serial": "GS9E6S"
+  },
+  "status": "in-progress",
+  "targets": ["Windows", "Linux", "macOS", "Android"],
+  "toolchain": "gcn-recomp",
+  "approach": "Static recompilation",
+  "maintainers": [
+    {"name": "ch1ppyone", "link": "https://github.com/ch1ppyone"}
+  ],
+  "notes": "Build locally with the USA disc. Optional Russian text and HD textures."
+}

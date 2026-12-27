@@ -1,0 +1,76 @@
+8004183C guest_request_warm_boot();
+80004B78 guest_request_card_manager();
+80004B8C guest_request_stage_reset();
+
+# GS9E6S Enter_Name_Screen. Keep the 3 rows, native font, menu sounds,
+# action buttons (3*cols + 0/1/2), validation and the 13-byte limit.
+802067A0 extern const uint8_t *shrek_keys(void); c->r[9] = shrek_keys() ? 38 : 29;
+80206854 c->r[0] = c->lr; extern const uint8_t *shrek_keys(void); const uint8_t *keys = shrek_keys(); const int cols = keys ? 12 : 9;
+80206BB8 c->cr[0] = CMPS((int32_t)c->r[0], 3*cols + 2);
+80206D18 c->r[0] = keys ? keys[c->r[30]] : LD8(c->r[9] + c->r[30]);
+80206D40 c->cr[0] = CMPS(c->r[30] % cols, 0);
+# At 32 px the outer keys stay clear of both touchscreen controls at 16:10.
+80206D7C c->r[7] = keys ? 32 * (c->r[30] % cols) - 186 : c->r[18];
+80206D90 c->r[0] = keys ? 0 : LD8(c->r[9] + c->r[30]);
+80206DAC c->cr[0] = CMPS((int32_t)c->r[30], 3*cols - 1);
+80206DD0 c->r[9] ^= 3*cols;
+80206DF4 c->r[7] = keys ? -188 : -252;
+80206E18 c->r[9] ^= 3*cols + 1;
+80206E54 c->r[9] ^= 3*cols + 2;
+80206E6C c->r[7] = keys ? 146 : 188;
+
+# Up, down, left, right. Preserve the wrap within a row and the OK shortcut.
+80206F30 c->r[0] = c->lr; extern const uint8_t *shrek_keys(void); const int cols = shrek_keys() ? 12 : 9;
+80206F40 c->cr[0] = CMPS((int32_t)c->r[0], 3*cols - 1);
+80206F48 c->r[0] = 3*cols - 1;
+80206F60 c->xer_ca = c->r[0] >= (uint32_t)cols; c->r[0] -= cols; SET_CR0(c->r[0]);
+80206F8C c->r[0] = c->lr; extern const uint8_t *shrek_keys(void); const int cols = shrek_keys() ? 12 : 9;
+80206F9C c->cr[0] = CMPU(c->r[9], 2*cols - 1);
+80206FA4 c->r[0] = c->r[9] + cols;
+80206FBC c->r[0] = c->r[9] - 2*cols;
+80206FC0 c->cr[0] = CMPU(c->r[0], cols - 1);
+80206FC8 c->r[0] = 3*cols + 2;
+80206FF0 c->r[0] = c->lr; extern const uint8_t *shrek_keys(void); const int cols = shrek_keys() ? 12 : 9;
+80207018 c->cr[0] = CMPS((int32_t)c->r[0], 3*cols - 1);
+80207020 c->r[0] = 3*cols + 2;
+80207050 c->cr[0] = CMPS(c->r[10] % cols, 0);
+80207058 c->r[0] = c->r[10] + cols - 1;
+80207078 c->r[0] = c->lr; extern const uint8_t *shrek_keys(void); const int cols = shrek_keys() ? 12 : 9;
+802070A0 c->cr[0] = CMPS((int32_t)c->r[10], 3*cols + 2);
+802070A4 c->r[0] = 3*cols;
+802070CC c->cr[0] = CMPS(c->r[10] % cols, 0);
+802070D4 c->r[0] = c->r[8] - (cols - 1);
+
+# Use exactly the glyph drawn above. The original DOL string has no spare bytes.
+802071A0 c->r[0] = c->lr; extern const uint8_t *shrek_keys(void); const uint8_t *keys = shrek_keys(); const int count = keys ? 36 : 27;
+80207274 c->cr[0] = CMPU(c->r[0], count - 1);
+802072A8 c->r[0] = keys ? keys[c->r[11]] : LD8(c->r[8] + c->r[11]);
+802072B8 c->r[0] = keys ? keys[c->r[9]] : LD8(c->r[11] + c->r[9]);
+80207308 c->cr[0] = CMPS((int32_t)c->r[9], count);
+80207368 c->cr[0] = CMPS((int32_t)c->r[9], count + 1);
+802073D8 c->cr[0] = CMPS((int32_t)c->r[9], count + 2);
+80207458 c->r[0] = count + 2;
+
+# Run after disc load at __start, including a guest warm boot. A US card's
+# first comment has been copied at 80012148. OSInitFont is optional for DVD.
+80003100 { extern void shrek_ru_boot(uint8_t*); shrek_ru_boot(GCN_MEM); } c->r[1] = 0x80480000u;
+80012148 { extern void shrek_ru_card(uint8_t*); shrek_ru_card(GCN_MEM); } c->r[30] = 0x803A0000u;
+8003FF5C { extern int shrek_ru_font(uint8_t*, uint32_t, uint32_t); if (shrek_ru_font(GCN_MEM, c->r[3], c->r[13])) { c->r[3] = 1; RET(); } } c->r[0] = c->lr;
+
+# Menu_Font_Node keeps 12 x 256 bytes at sp+16. Pack RU lines with one NUL
+# per original LF and reserve the last byte for the final terminator.
+802008C0 extern const uint8_t *shrek_keys(void); const int packed_ru = shrek_keys() != 0; c->r[29] = packed_ru && (int32_t)c->r[3] > 3071 ? 3071u : c->r[3];
+80200934 c->r[31] = packed_ru ? c->r[30] + 1 : c->r[31] + 256;
+80200954 c->r[0] = packed_ru ? c->r[30] - c->r[28] : ROTL(c->r[22], 8) & 0xFFFFFF00u;
+80200B08 if (packed_ru) { while (LD8(c->r[31])) ++c->r[31]; ++c->r[31]; } else { c->r[31] += 256; }
+
+# Keep the RU message in the tail of its 16-byte guest string binding. The
+# binding owns the storage, so restore the static pointer when the UI dies.
+8009FE44 extern const uint8_t *shrek_keys(void); const int hud_ru = shrek_keys() != 0; c->r[3] = hud_ru ? 0x410u : 0x10u;
+8009FE50 c->r[4] = c->r[13] - 30840u; if (hud_ru && c->r[3]) { ST32(c->r[4], c->r[3]+16u); ST8(c->r[3]+16u, 0); }
+8009FEF8 ST32(c->r[13]-30836u,c->r[0]); extern const uint8_t *shrek_keys(void); if (shrek_keys()) ST32(c->r[13]-30840u,0x803A2DD8u);
+8009FF6C { extern int shrek_ru_hud(uint8_t*,uint32_t,uint32_t,int32_t,int32_t); c->lr=0x8009FF70u; if (!shrek_ru_hud(GCN_MEM,LD32(c->r[13]-30840u),c->r[4],0,0)) fn_80031784(c); }
+
+# Format ID 31 directly in the same buffer, bypassing the 256-byte stack copy.
+8024806C { extern int shrek_ru_hud(uint8_t*,uint32_t,uint32_t,int32_t,int32_t); c->lr=0x80248070u; if (!shrek_ru_hud(GCN_MEM,LD32(c->r[13]-30840u),c->r[5],(int32_t)c->r[6],(int32_t)c->r[7])) fn_80031188(c); }
+80248070 { extern const uint8_t *shrek_keys(void); c->r[3] = shrek_keys() ? LD32(c->r[13]-30840u) : c->r[1]+8u; }
