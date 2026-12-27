@@ -41,7 +41,7 @@ The installer includes the build tools and runs under your Windows account. You 
 ### From source on desktop
 
 1. Download the [source ZIP](https://github.com/ch1ppyone/shrek-extra-large-recomp/archive/refs/heads/main.zip) or clone this repository. Extract the entire folder to a writable location.
-2. Install the [build requirements for your system](docs/BUILD.md). Open **Start.command** on macOS, **Start.cmd** on Windows or run **sh Start.sh** on Linux.
+2. Install the [build requirements for your system](docs/BUILD.md). Run `sh Start.sh` in the extracted folder on macOS or Linux. On Windows, open **Start.cmd**.
 3. Drop your ISO or CISO onto the launcher, or select **Browse**. A ZIP or 7z containing one disc also works on [supported systems](docs/BUILD.md#disc-formats). The launcher identifies the disc, checks its executable and builds the game on first use.
 4. Press **Play**. The first memory card is ready to use. English is the default for both the launcher and the game. Change them independently.
 

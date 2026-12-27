@@ -37,9 +37,8 @@ def source_bytes(name, path):
 
 def sources():
     metadata = HERE if (HERE / "Start.cmd").is_file() else ROOT
-    for name in ("bootstrap.py", "Start.command", "Start.cmd", "README.md"):
+    for name in ("bootstrap.py", "Start.sh", "Start.cmd", "README.md"):
         yield name, metadata / name
-    yield "Start.sh", metadata / "Start.command"
     yield from game_sources()
 
 
@@ -81,7 +80,7 @@ def bundle(output):
                     data = data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
                 info = zipfile.ZipInfo(f"{TOP}/{name}")
                 info.create_system = 3
-                info.external_attr = (0o100755 if name.endswith((".sh", ".command")) else 0o100644) << 16
+                info.external_attr = (0o100755 if name.endswith(".sh") else 0o100644) << 16
                 package.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
         digest = hashlib.sha256(archive.read_bytes()).hexdigest()
         archive.replace(output)

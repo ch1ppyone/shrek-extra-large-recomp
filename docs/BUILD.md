@@ -25,7 +25,7 @@ Install Xcode Command Line Tools and the following Homebrew packages.
 
 ```sh
 brew install python cmake ninja pkg-config sdl2
-./Start.command
+sh Start.sh
 ```
 
 ### Windows
