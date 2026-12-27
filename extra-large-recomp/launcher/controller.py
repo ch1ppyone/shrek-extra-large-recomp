@@ -1,6 +1,8 @@
 """Standard SDL button bindings and independent stick dead zones."""
-from PyQt6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout,
+from PyQt6.QtWidgets import (QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout,
                              QSpinBox, QVBoxLayout)
+
+from theme import Choice
 
 DEFAULT = "a,x,b,y,start,rightshoulder,dpup,dpdown,dpleft,dpright,lefttrigger,righttrigger".split(",")
 INPUTS = dict(zip(DEFAULT + ["back", "leftshoulder", "leftstick", "rightstick"],
@@ -40,7 +42,7 @@ def edit(parent):
         if not i % 6:
             form = QFormLayout()
             columns.addLayout(form)
-        box = QComboBox()
+        box = Choice()
         box.setProperty("key", "true")
         for code, text in INPUTS.items():
             box.addItem(text, code)

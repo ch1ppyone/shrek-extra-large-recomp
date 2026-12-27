@@ -29,6 +29,7 @@ struct ShaderKey {
     // Set by the renderer, not make_shader_key: a draw an eye gives a foreground layer's game
     // depth (u_vr 4), whose depth is then worked out per fragment (see the vertex shader).
     uint32_t fg_depth;
+    uint16_t light_ctrl[4];  // XF channel selectors and masks only. Values stay uniforms.
     bool operator==(const ShaderKey& o) const { return memcmp(this, &o, sizeof(*this)) == 0; }
 };
 

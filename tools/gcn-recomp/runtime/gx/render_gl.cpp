@@ -76,6 +76,7 @@ static inline void set_lod_bias(GLuint s, float bias) {
 // `view_gen` say whether the record is current at all (g_uniform_gen, g_view_gen).
 struct UniformShadow {
     uint32_t gen = 0, view_gen = 0;
+    uint32_t lighting;
     float proj[7];
     uint8_t view_space, background, foreground, fg_layer, hud_layer, flat3d, screen, frame_screen, restore, facing;
     float hud_push;
@@ -101,6 +102,7 @@ struct Program {
         u_alpharef, u_fog, u_fogmode, u_fogcolor, u_indcoordscale, u_texsnap, u_zbias, u_zplane, u_dstalpha;
     GLint u_vr, u_view, u_crop, u_zproj, u_screen_uv, u_screen_px, u_screen_ripple, u_uvgrad;
     GLint u_points, u_point_off;
+    GLint u_lights;
     mutable UniformShadow shadow;
 };
 
@@ -281,6 +283,89 @@ static EyeGrab g_eye_grab, g_spray_grab, g_restore_grab;
 static int g_eye_w, g_eye_h;
 static bool is_fullscreen_tex(uint32_t id);
 static GLuint g_efb_fbo, g_efb_color, g_efb_depth;
+// Keep the single-sample EFB textures for the GX copy shaders, CPU reads and
+// presentation. Only the live drawing surface needs multisample storage.
+static GLuint g_msaa_fbo, g_msaa_color, g_msaa_depth;
+static GLuint efb_draw_fbo() { return g_msaa_fbo ? g_msaa_fbo : g_efb_fbo; }
+
+static void drop_msaa() {
+    if (!g_msaa_fbo) return;
+    glDeleteFramebuffers(1, &g_msaa_fbo);
+    glDeleteRenderbuffers(1, &g_msaa_color);
+    glDeleteRenderbuffers(1, &g_msaa_depth);
+    g_msaa_fbo = g_msaa_color = g_msaa_depth = 0;
+}
+
+// Called with the complete, initialized single-sample EFB bound. Some drivers
+// round sample counts up, or support fewer samples for float depth than colour.
+static void setup_msaa() {
+#ifndef GCN_GL_ES
+    const int requested = g_graphics.msaa;
+    if (!requested) return;
+    const int w = EFB_W * g_scale, h = EFB_H * g_scale;
+    GLint limit = 0, size = 0;
+    glGetIntegerv(GL_MAX_SAMPLES, &limit);
+    glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE, &size);
+    for (int n : {8, 4, 2}) {
+        if (n > requested || n > limit || w > size || h > size) continue;
+        glGenFramebuffers(1, &g_msaa_fbo);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, g_msaa_fbo);
+        auto attach = [&](GLuint& rb, GLenum format, GLenum attachment) {
+            glGenRenderbuffers(1, &rb);
+            glBindRenderbuffer(GL_RENDERBUFFER, rb);
+            glRenderbufferStorageMultisample(GL_RENDERBUFFER, n, format, w, h);
+            glFramebufferRenderbuffer(GL_DRAW_FRAMEBUFFER, attachment, GL_RENDERBUFFER, rb);
+            GLint actual = 0;
+            glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_SAMPLES, &actual);
+            return actual;
+        };
+        const int color = attach(g_msaa_color, GL_RGBA8, GL_COLOR_ATTACHMENT0);
+        const int depth = attach(g_msaa_depth, GL_DEPTH_COMPONENT32F, GL_DEPTH_ATTACHMENT);
+        glBindRenderbuffer(GL_RENDERBUFFER, 0);
+        const GLenum status = glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER);
+        const bool complete = color >= 2 && color == depth && status == GL_FRAMEBUFFER_COMPLETE;
+        if (complete) {
+            // Replicate the initial clear (or the scaled old EFB) to every sample.
+            glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+        }
+        const GLenum error = glGetError();
+        if (complete && error == GL_NO_ERROR) {
+            glEnable(GL_MULTISAMPLE);
+            glBindFramebuffer(GL_FRAMEBUFFER, g_msaa_fbo);
+            fprintf(stderr, "[graphics] MSAA %dx requested, %dx active (%dx%d, driver max %d)\n",
+                    requested, color, w, h, limit);
+            return;
+        }
+        fprintf(stderr, "[graphics] MSAA %dx unavailable: color=%d depth=%d FBO=%#x GL=%#x\n",
+                n, color, depth, status, error);
+        glBindFramebuffer(GL_FRAMEBUFFER, g_efb_fbo);
+        drop_msaa();
+    }
+    fprintf(stderr, "[graphics] MSAA %dx requested, disabled (%dx%d, driver max %d samples, %d pixels/axis)\n",
+            requested, w, h, limit, size);
+#endif
+}
+
+// Callers bind their next framebuffer and set scissoring after the resolve.
+// Resolving and scaling must be separate blits. Include a one-texel border
+// because a filtered copy can reach just outside the original source rect.
+static void resolve_efb(GLbitfield mask, const EfbCopyCmd* rect = nullptr) {
+    if (!g_msaa_fbo) return;
+    const int w = EFB_W * g_scale, h = EFB_H * g_scale;
+    int x0 = 0, y0 = 0, x1 = w, y1 = h;
+    if (rect) {
+        x0 = std::max(0, int(rect->src_x) * g_scale - 1);
+        y0 = std::max(0, h - int(rect->src_y + rect->src_h) * g_scale - 1);
+        x1 = std::min(w, int(rect->src_x + rect->src_w) * g_scale + 1);
+        y1 = std::min(h, h - int(rect->src_y) * g_scale + 1);
+        if (x0 >= x1 || y0 >= y1) return;
+    }
+    glDisable(GL_SCISSOR_TEST);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, g_msaa_fbo);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, g_efb_fbo);
+    glBlitFramebuffer(x0, y0, x1, y1, x0, y0, x1, y1, mask, GL_NEAREST);
+}
+
 // Copy of the EFB as it looked at the last present. The display copy is immediately
 // followed by an EFB clear, so repainting has to come from here, not the live EFB.
 
@@ -614,6 +699,7 @@ static const Program& register_program(const ShaderKey& k, GLuint p) {
     pr.u_points = glGetUniformLocation(p, "u_points");
     pr.u_point_off = glGetUniformLocation(p, "u_point_off");
     pr.u_zplane = glGetUniformLocation(p, "u_zplane");
+    if (g_per_pixel) pr.u_lights = glGetUniformLocation(p, "u_lights[0]");
     glUseProgram(p);
     GLint units[8] = {0, 1, 2, 3, 4, 5, 6, 7};
     glUniform1iv(pr.u_tex, 8, units);
@@ -1066,6 +1152,9 @@ void main() {
 
 void render_init(int internal_scale, GraphicsOptions options) {
     g_graphics = options;
+#ifndef GCN_GL_ES
+    g_per_pixel = g_graphics.per_pixel;
+#endif
     EFB_W = options.aspect.efb_width();
     if (options.filter > 1) {
         GLint n = 0, limit = 1;
@@ -1166,6 +1255,7 @@ void render_init(int internal_scale, GraphicsOptions options) {
     glClearColor(0, 0, 0, 1);
     clear_depth(1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    setup_msaa();
 
     glGenVertexArrays(kVertexRing * 9, &g_vaos[0][0]);
     glGenBuffers(kVertexRing, g_vbos);
@@ -1187,6 +1277,16 @@ void render_init(int internal_scale, GraphicsOptions options) {
             for (uint32_t i = 0; i < n; i++) {
                 glEnableVertexAttribArray(3 + i);
                 glVertexAttribPointer(3 + i, 3, GL_FLOAT, GL_FALSE, stride, (void*)(offsetof(GpuVertex, tex) + i * 12));
+            }
+            if (g_per_pixel) {
+                const size_t tail = stride - sizeof(LightingVertex);
+                glEnableVertexAttribArray(11);
+                glVertexAttribPointer(11, 3, GL_FLOAT, GL_FALSE, stride, (void*)tail);
+                for (int ch = 0; ch < 2; ++ch) {
+                    glEnableVertexAttribArray(12 + ch);
+                    glVertexAttribPointer(12 + ch, 4, GL_UNSIGNED_BYTE, GL_TRUE, stride,
+                                          (void*)(tail + offsetof(LightingVertex, raw) + 4 * ch));
+                }
             }
         }
     // A coordinate past a draw's count reads the attribute's constant value instead, which
@@ -1284,6 +1384,8 @@ void render_set_internal_scale(int scale) {
     if (scale < 1) scale = 1;
     if (scale > kMaxInternalScale) scale = kMaxInternalScale;
     if (scale == g_scale) return;
+    resolve_efb(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    drop_msaa();
     const int old_scale = g_scale;
     g_scale = scale;
     gl_state_invalidate();
@@ -1357,6 +1459,7 @@ void render_set_internal_scale(int scale) {
     glBindFramebuffer(GL_FRAMEBUFFER, g_efb_fbo);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
         fatal("EFB framebuffer incomplete at internal scale %d", g_scale);
+    setup_msaa();
 }
 
 // ---------------------------------------------------------------------------
@@ -1841,7 +1944,7 @@ static uint32_t point_tex_key(const PixelState& st) {
 }
 
 
-static void apply_state(const PixelState& st, int prim) {
+static void apply_state(const Batch& batch, const PixelState& st, int prim) {
     int xoff, yoff;
     scissor_offset(st.bp, xoff, yoff);
     const uint32_t* bp = st.bp;
@@ -1877,6 +1980,11 @@ static void apply_state(const PixelState& st, int prim) {
     UniformShadow& u = pr.shadow;
     const bool held = u.gen == g_uniform_gen;
     const bool view_held = held && u.view_gen == g_view_gen;
+    // Lighting indices are local to this batch. The view generation changes each pass.
+    if (st.lighting && pr.u_lights >= 0 && (!view_held || u.lighting != st.lighting)) {
+        glUniform4fv(pr.u_lights, 44, batch.lights[st.lighting - 1].data[0]);
+        u.lighting = st.lighting;
+    }
     auto held_words = [&](const uint32_t* a, const uint32_t* b, size_t n) {
         return held && memcmp(a, b, n * sizeof(uint32_t)) == 0;
     };
@@ -2679,6 +2787,7 @@ static void do_efb_copy(const EfbCopyCmd& guest) {
     g_gl_cull = 0;
     glColorMask(1, 1, 1, 1);
     if (!c.to_xfb && c.tex_id) {
+        resolve_efb(c.depth ? GL_DEPTH_BUFFER_BIT : GL_COLOR_BUFFER_BIT, &c);
         // The same target redrawn each frame keeps its id, so reuse the texture it
         // already has rather than allocating and freeing one per copy per frame.
         GlTex t{};
@@ -2758,11 +2867,11 @@ static void do_efb_copy(const EfbCopyCmd& guest) {
         }
         if (!reuse && old != g_textures.end()) glDeleteTextures(1, &old->second.tex);
         g_textures[c.tex_id] = t;
-        glBindFramebuffer(GL_FRAMEBUFFER, g_efb_fbo);
+        glBindFramebuffer(GL_FRAMEBUFFER, efb_draw_fbo());
         glBindVertexArray(g_vao);
     }
     if (c.clear) {
-        glBindFramebuffer(GL_FRAMEBUFFER, g_efb_fbo);
+        glBindFramebuffer(GL_FRAMEBUFFER, efb_draw_fbo());
         glEnable(GL_SCISSOR_TEST);
         glScissor(c.src_x * g_scale, (EFB_H - c.src_y - c.src_h) * g_scale, c.src_w * g_scale, c.src_h * g_scale);
         GLbitfield bits = 0;
@@ -2990,6 +3099,7 @@ static void present(EfbCopyCmd c, const Batch& b) {
         else
             c.src_x += margin();
     }
+    resolve_efb(GL_COLOR_BUFFER_BIT, &c);
     // A copy that is part of a frame: into the XFB, and nothing to show unless it was the
     // last part.
     Xfb* xfb = nullptr;
@@ -4199,7 +4309,7 @@ bool render_execute_eye(Batch& b, unsigned fbo, int w, int h, bool do_copies) {
             g_cur_push_out = g_push_out.empty() ? 1.0f : g_push_out[c.state];
             g_cur_restore = restore_draw;
             g_cur_restore_box = restore_draw ? &g_restore_box[c.state * 4] : nullptr;
-            apply_state(b.states[c.state], c.prim);
+            apply_state(b, b.states[c.state], c.prim);
             g_cur_flat3d = false;
             g_cur_screen = 0;
             g_cur_uvgrad = nullptr;
@@ -4256,7 +4366,7 @@ bool render_execute_eye(Batch& b, unsigned fbo, int w, int h, bool do_copies) {
             // it marks. The band's depth is kept for the depth test.
             g_cur_true_scale = true;
             g_cur_late_view = at_panel ? cur_late_view : nullptr;
-            apply_state(b.states[c.state], c.prim);
+            apply_state(b, b.states[c.state], c.prim);
             g_cur_hud_push = 1.0f;
             g_cur_true_scale = false;
             g_cur_late_view = nullptr;
@@ -4412,7 +4522,7 @@ static bool execute_batch(Batch& b, bool do_present, const std::vector<uint8_t>*
         upload_indices(b);
         ms_vbo = frametime_on() ? ms_since(t_start) - ms_tex : 0.0;
     }
-    glBindFramebuffer(GL_FRAMEBUFFER, g_efb_fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, efb_draw_fbo());
     glViewport(0, 0, EFB_W * g_scale, EFB_H * g_scale);
     glBindVertexArray(g_vao);
     uint32_t n_apply = 0;
@@ -4673,7 +4783,7 @@ static bool execute_batch(Batch& b, bool do_present, const std::vector<uint8_t>*
             const bool zfreeze = (b.states[c.state].bp[0x00] >> 19) & 1;
             if (!zfreeze) zfreeze_plane(b, c, g_zplane);
             if (c.state != cur_state || c.prim != cur_prim) {
-                apply_state(b.states[c.state], c.prim);
+                apply_state(b, b.states[c.state], c.prim);
                 cur_state = c.state;
                 cur_prim = c.prim;
                 n_apply++;
@@ -4703,6 +4813,13 @@ static bool execute_batch(Batch& b, bool do_present, const std::vector<uint8_t>*
                 }();
                 static std::vector<uint32_t> last(probes.size(), 0xFFFFFFFFu), last_z(probes.size(), 0xFFFFFFFFu);
                 if (!probes.empty() && (log_batch || (drawlog && g_present_count + 1 == drawlog))) {
+                    if (g_msaa_fbo) {
+                        const bool scissor = glIsEnabled(GL_SCISSOR_TEST);
+                        resolve_efb(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+                        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, g_msaa_fbo);
+                        glBindFramebuffer(GL_READ_FRAMEBUFFER, g_efb_fbo);
+                        if (scissor) glEnable(GL_SCISSOR_TEST);
+                    }
                     glFinish();
                     for (size_t pi = 0; pi < probes.size(); pi++) {
                         uint8_t px[4] = {0, 0, 0, 0};
@@ -4718,6 +4835,7 @@ static bool execute_batch(Batch& b, bool do_present, const std::vector<uint8_t>*
                             last_z[pi] = z;
                         }
                     }
+                    if (g_msaa_fbo) glBindFramebuffer(GL_READ_FRAMEBUFFER, g_msaa_fbo);
                 }
             }
             break;
@@ -4739,7 +4857,7 @@ static bool execute_batch(Batch& b, bool do_present, const std::vector<uint8_t>*
         case CmdType::Present:
             if (do_present) present(c.copy, b);
             presented = true;
-            glBindFramebuffer(GL_FRAMEBUFFER, g_efb_fbo);
+            glBindFramebuffer(GL_FRAMEBUFFER, efb_draw_fbo());
             glViewport(0, 0, EFB_W * g_scale, EFB_H * g_scale);
             cur_state = UINT32_MAX;
             gl_state_invalidate();

@@ -5,9 +5,9 @@ from pathlib import Path
 import shutil
 import sys
 
-from PyQt6.QtCore import (QLockFile, QPointF, QProcess, QProcessEnvironment, QSettings, QStandardPaths, Qt)
-from PyQt6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPolygonF
-from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog, QFormLayout,
+from PyQt6.QtCore import (QLockFile, QSize, QProcess, QProcessEnvironment, QSettings, QStandardPaths, Qt)
+from PyQt6.QtGui import QIcon
+from PyQt6.QtWidgets import (QApplication, QCheckBox, QFileDialog, QFormLayout, QGridLayout,
     QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QPushButton, QSlider, QTabWidget,
     QVBoxLayout, QWidget)
 
@@ -15,72 +15,12 @@ import library as lib
 import releases
 import controller
 from english import TEXT
-
-STYLE = """
-QWidget { background: #101f1b; color: #f0eee3; font: 15px "Arial"; }
-QTabWidget::pane { border: 0; border-top: 1px solid #345047; }
-QTabBar::tab { background: #132821; color: #aec4b9; padding: 14px 19px; border-bottom: 3px solid transparent; }
-QTabBar::tab:selected { color: #ffdd89; border-color: #edbd59; }
-QTabBar::tab:hover { color: white; }
-QPushButton, QComboBox { padding: 9px 16px; background: #233d33; border-radius: 6px; border: 1px solid #3a594a; }
-QPushButton:hover, QComboBox:hover { background: #305341; }
-QPushButton:focus, QComboBox:focus, QPlainTextEdit:focus {border: 1px solid #e8ca85;}
-QPushButton#play { background: #ffcf69; color: #192b20; font-size: 17px; font-weight: bold; padding: 13px 38px; }
-QPushButton#play:hover { background: #ffe192; }
-QPushButton:disabled, QPushButton#play:disabled, QCheckBox:disabled {color: #899b92; background: #203229;}
-QLabel#section {color:#ebc880; font-size: 12px; font-weight:bold; letter-spacing: 1.5px;}
-QLabel#note {color:#b4c9bf; font-size:14px;}
-QPlainTextEdit { background:#0b1713; border:1px solid #314c41; border-radius:6px; padding:10px; font:13px monospace; }
-QCheckBox { spacing:10px; }
-QCheckBox::indicator {width:18px; height:18px; border-radius:4px; background:#192e27; border:1px solid #6f9281;}
-QCheckBox::indicator:checked {background:#f9cc69; border:4px solid #365142; width:12px; height:12px;}
-QComboBox[key="true"] {padding:5px 8px;}
-QComboBox#language { background: #122a23; border:1px solid #789682; font-size:14px; padding:7px 12px;}
-QComboBox#language:focus {border:1px solid #ffe2a1;}
-QSlider::groove:horizontal { height:5px; background:#344f42; border-radius:2px; }
-QSlider::sub-page:horizontal { background:#ecbd69; }
-QSlider::handle:horizontal { width:16px; margin:-6px 0; border-radius:8px; background:#ffdf92; }
-"""
-
-
-class Banner(QWidget):
-    def paintEvent(self, _):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        w, h = self.width(), self.height()
-        sky = QLinearGradient(0, 0, w, h)
-        for pos, color in [(0, "#10271d"), (.52, "#275641"), (1, "#b0b875")]:
-            sky.setColorAt(pos, QColor(color))
-        p.fillRect(self.rect(), sky)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor("#ffe6a4"))
-        p.drawEllipse(QPointF(w - 227, 64), 38, 38)
-        for layer, color in enumerate(("#65855b", "#355c42", "#193c2c")):
-            p.setBrush(QColor(color))
-            base = 76 + 13 * layer
-            path = QPainterPath(QPointF(w - 410, h))
-            path.cubicTo(w - 330, base - 70, w - 260, base + 92, w, base - 42)
-            path.lineTo(w, h)
-            p.drawPath(path)
-        p.setBrush(QColor("#102f23"))
-        for dx, size in [(307,43), (284,58), (266,38), (104,55), (83,86), (55,67), (24,112), (2,96)]:
-            x = w - dx
-            for i in range(3):
-                y = h - size + i * size * .23
-                p.drawPolygon(QPolygonF([QPointF(x,y), QPointF(x-size*.2,y+size*.55),
-                                         QPointF(x+size*.2,y+size*.55)]))
-        p.setPen(QColor("#f8edc6"))
-        p.setFont(QFont("Georgia", 34, QFont.Weight.Bold))
-        p.drawText(30, 67, "Shrek Extra Large")
-        p.setPen(QColor("#c6dcaf"))
-        sub = QFont("Arial", 12, QFont.Weight.Bold)
-        sub.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 3)
-        p.setFont(sub)
-        p.drawText(34, 96, "RECOMPILED")
+from theme import STYLE, Choice, Cover, icon
 
 
 def button(title, callback):
     widget = QPushButton(title)
+    widget.setCursor(Qt.CursorShape.PointingHandCursor)
     widget.clicked.connect(callback)
     return widget
 
@@ -89,7 +29,7 @@ def label(text, kind="note"):
     widget = QLabel(text)
     widget.setTextFormat(Qt.TextFormat.PlainText)
     widget.setObjectName(kind)
-    widget.setWordWrap(True)
+    widget.setWordWrap(kind != "small")
     return widget
 
 
@@ -119,75 +59,113 @@ class Launcher(QWidget):
         self.action = ""
         self.setWindowTitle("Shrek Extra Large · Recompiled")
         self.setStyleSheet(STYLE)
-        self.resize(820, 595)
-        root = QVBoxLayout(self)
+        self.resize(1040, 612)
+        frame = QHBoxLayout(self)
+        frame.setContentsMargins(0, 0, 0, 0)
+        frame.setSpacing(0)
+        cover = Cover()
+        self.setWindowIcon(QIcon(cover.logo))
+        frame.addWidget(cover, 31)
+        root = QVBoxLayout()
+        frame.addLayout(root, 69)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
-        banner = Banner()
-        banner.setFixedHeight(122)
-        self.lang = QComboBox(banner)
+        self.lang = Choice()
         self.lang.setObjectName("language")
         self.lang.setAccessibleName("Язык лаунчера / Launcher language")
-        self.lang.addItems(["Русский", "English"])
+        globe = icon(5)
+        self.lang.addItem(globe, "Русский")
+        self.lang.addItem(globe, "English")
+        self.lang.setMinimumWidth(158)
         self.lang.setCurrentIndex(0 if value("language", "en") == "ru" else 1)
-        header = QHBoxLayout(banner)
-        header.setContentsMargins(0, 17, 22, 0)
-        header.addWidget(self.lang, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
-        root.addWidget(banner)
+        side = QVBoxLayout(cover)
+        side.setContentsMargins(16, 0, 16, 25)
+        side.addStretch()
+        side.addWidget(self.lang, 0, Qt.AlignmentFlag.AlignHCenter)
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
+        self.tabs.setElideMode(Qt.TextElideMode.ElideNone)
+        self.tabs.setIconSize(QSize(19, 19))
+        self.tabs.tabBar().setCursor(Qt.CursorShape.PointingHandCursor)
         self.tabs.tabBar().setExpanding(True)
         root.addWidget(self.tabs, 1)
         self.pages = []
         self.titles = ("Игра", "Графика", "Управление", "Сохранения", "Журнал")
-        for title in self.titles:
+        for index, title in enumerate(self.titles):
             panel = QWidget()
             layout = QVBoxLayout(panel)
-            layout.setContentsMargins(28, 20, 28, 14)
+            layout.setContentsMargins(30, 25, 30, 16)
             layout.setSpacing(14)
             self.pages.append(layout)
-            self.tabs.addTab(panel, title)
+            self.tabs.addTab(panel, icon(index), title)
         game, graphics, control, saves, log = self.pages
 
-        game.addWidget(label("ОРИГИНАЛЬНЫЙ ДИСК   /   GAMECUBE USA", "section"))
+        disc_header = row(label("Диск с игрой", "section"))
+        disc_header.addStretch()
+        disc_header.addWidget(label("GAMECUBE   /   USA", "small"))
+        game.addLayout(disc_header)
         self.image = Path(value("image", str(next((lib.ROOT / "workspace/runtime/extracted").glob("*.iso"), ""))))
         self.disc = label("")
-        game.addLayout(row(self.disc, button("Выбрать образ…", self.browse)))
+        self.browse_button = button("Выбрать образ…", self.browse)
+        disc_options = QGridLayout()
+        disc_options.setHorizontalSpacing(24)
+        disc_options.setVerticalSpacing(10)
+        disc_options.setColumnStretch(0, 1)
+        disc_options.addWidget(self.disc, 0, 0)
+        disc_options.addWidget(self.browse_button, 0, 1)
         self.version = label("")
         self.build = button("Собрать игру", lambda: self.start("build"))
-        game.addLayout(row(self.version, self.build))
-        game.addSpacing(6)
-        game.addWidget(label("ЗВУК И ТЕКСТ", "section"))
-        self.game_lang = QComboBox()
+        self.build.setMinimumWidth(176)
+        disc_options.addWidget(self.version, 1, 0)
+        disc_options.addWidget(self.build, 1, 1)
+        game.addLayout(disc_options)
+        game.addSpacing(16)
+        game.addWidget(label("Язык и звук", "section"))
+        self.game_lang = Choice()
         self.game_lang.addItem("English", "en")
         self.refresh_ru()
         self.game_lang.currentIndexChanged.connect(self.update_game_language)
         self.language_note = label("")
         self.get_ru = button("Скачать RU с GitHub", lambda: self.start("get-ru"))
+        self.game_lang.setMinimumWidth(120)
         game.addLayout(row(QLabel("Язык игры"), self.game_lang, button("Импорт перевода…", self.import_ru), self.get_ru))
         game.addWidget(self.language_note)
+        game.addSpacing(4)
         self.volume = QSlider(Qt.Orientation.Horizontal)
         self.volume.setRange(0, 100)
         self.volume.setValue(value("volume", 100, int))
         amount = QLabel(f"{self.volume.value()} %")
         amount.setMinimumWidth(56)
         self.volume.valueChanged.connect(lambda n: amount.setText(f"{n} %"))
-        game.addLayout(row(QLabel("Громкость"), self.volume, amount))
+        self.surround = QCheckBox("Звук 5.1 из стерео")
+        self.surround.setChecked(value("surround", False, bool))
+        game.addLayout(row(QLabel("Громкость"), self.volume, amount, self.surround))
         self.auto = QCheckBox("Обновлять моды из GitHub при запуске лаунчера")
         self.auto.setChecked(value("autoMods", False, bool))
+        game.addSpacing(4)
         game.addWidget(self.auto)
         game.addStretch()
 
-        graphics.addWidget(label("ИЗОБРАЖЕНИЕ", "section"))
-        self.scale = QComboBox()
+        graphics.setSpacing(14)
+        graphics.addWidget(label("Изображение", "section"))
+        self.scale = Choice()
         self.scale.addItems(["1×", "2×", "3×", "4×"])
         self.scale.setCurrentIndex(max(0, min(3, value("scale", 2, int) - 1)))
         self.full = QCheckBox("Полный экран")
         self.full.setChecked(value("fullscreen", False, bool))
-        graphics.addLayout(row(QLabel("Масштаб рендера"), self.scale, self.full))
+        display = QGridLayout()
+        display.setHorizontalSpacing(14)
+        display.setVerticalSpacing(12)
+        display.setColumnStretch(1, 1)
+        display.setColumnMinimumWidth(2, 6)
+        display.setColumnStretch(4, 1)
+        display.addWidget(QLabel("Масштаб рендера"), 0, 0)
+        display.addWidget(self.scale, 0, 1)
+        display.addWidget(self.full, 0, 3, 1, 2)
+        graphics.addLayout(display)
         self.options = {}
         def option(key, choices, default=""):
-            box = QComboBox()
+            box = Choice()
             box.setProperty("key", "true")
             box.addItems(choices)
             box.setCurrentText(value(key, default))
@@ -197,11 +175,24 @@ class Launcher(QWidget):
                              "16:9" if value("widescreen", False, bool) else "4:3")
         self.fast = QCheckBox("Быстрая загрузка")
         self.fast.setChecked(value("fast-load", False, bool))
-        graphics.addLayout(row(QLabel("Формат"), self.aspect, QLabel("Интерполяция"),
-                               option("refresh", ["—", "60", "120", "144"]), QLabel("FPS")))
-        graphics.addLayout(row(QLabel("Сглаживание"), option("aa", ["—", "FXAA"]),
-                               QLabel("Фильтр"), option("filter", ["GX", "Linear", "4x", "8x", "16x"]), self.fast))
-        graphics.addWidget(label("ТЕКСТУРЫ", "section"))
+        display.addWidget(QLabel("Формат"), 1, 0)
+        display.addWidget(self.aspect, 1, 1)
+        display.addWidget(QLabel("Интерполяция, FPS"), 1, 3)
+        display.addWidget(option("refresh", ["—", "60", "75", "90", "100", "120", "144", "165", "180",
+                                             "200", "240", "280", "300", "360"]), 1, 4)
+        aa = option("aa", ["—", "FXAA", "MSAA 2×", "MSAA 4×", "MSAA 8×"])
+        for i, samples in enumerate((2, 4, 8), 2):
+            aa.setItemData(i, f"msaa{samples}")
+        display.addWidget(QLabel("Сглаживание"), 2, 0)
+        display.addWidget(aa, 2, 1)
+        display.addWidget(QLabel("Фильтр"), 2, 3)
+        display.addWidget(option("filter", ["GX", "Linear", "4x", "8x", "16x"]), 2, 4)
+        self.pixel = QCheckBox("Попиксельное освещение")
+        self.pixel.setChecked(value("perPixel", False, bool))
+        display.addWidget(self.pixel, 3, 0, 1, 2)
+        display.addWidget(self.fast, 3, 3, 1, 2)
+        graphics.addSpacing(6)
+        graphics.addWidget(label("Текстуры", "section"))
         self.hd = QCheckBox("Текстуры HD 4×")
         self.remove = button("Удалить", self.remove_hd)
         graphics.addLayout(row(self.hd, button("Импорт ZIP…", self.import_hd),
@@ -217,14 +208,14 @@ class Launcher(QWidget):
                 (home / "hd.old").rename(home / "hd")
         self.refresh_hd(value("hd", False, bool))
 
-        control.addWidget(label("КЛАВИАТУРА   /   КНОПКИ GAMECUBE", "section"))
+        control.addWidget(label("Клавиатура", "section"))
         self.keys = {}
         boxes = QHBoxLayout()
         for i, (name, default) in enumerate(DEFAULT_KEYS.items()):
             if i % 6 == 0:
                 form = QFormLayout()
                 boxes.addLayout(form)
-            combo = QComboBox()
+            combo = Choice()
             combo.setProperty("key", "true")
             combo.addItems(list("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") +
                            ["Return", "Left", "Right", "Up", "Down", "Space", "Tab", "Backspace"])
@@ -239,11 +230,11 @@ class Launcher(QWidget):
         control.addLayout(row(button("Вернуть стандартные клавиши", self.reset_keys),
                               button("Настроить геймпад…", lambda: controller.edit(self))))
 
-        self.slot = QComboBox()
+        self.slot = Choice()
         self.slot.addItems(["1", "2", "3"])
         self.slot.setCurrentIndex(max(0, min(2, value("slot", 0, int))))
         self.slot.currentIndexChanged.connect(self.refresh_card)
-        saves.addWidget(label("КАРТА ПАМЯТИ GAMECUBE   /   512 КиБ", "section"))
+        saves.addWidget(label("Карта памяти GameCube  ·  512 КиБ", "section"))
         self.card_preview = label("", "section")
         saves.addWidget(self.card_preview)
         self.card_info = label("")
@@ -251,8 +242,8 @@ class Launcher(QWidget):
         self.export = button("Экспорт RAW…", self.export_card)
         saves.addLayout(row(button("Импорт RAW…", self.import_card), self.export))
         saves.addSpacing(5)
-        saves.addWidget(label("КОПИИ ПЕРЕД ЗАПУСКОМ", "section"))
-        self.history = QComboBox()
+        saves.addWidget(label("Резервные копии", "section"))
+        self.history = Choice()
         self.recover = button("Восстановить", self.recover_card)
         saves.addLayout(row(self.history, self.recover))
         saves.addWidget(label("Выберите карту внизу окна. При первом запуске пустая карта создастся автоматически."))
@@ -263,16 +254,19 @@ class Launcher(QWidget):
         self.log.setMaximumBlockCount(1200)
         log.addWidget(self.log)
         log.addWidget(button("Скопировать журнал", self.copy_log))
-        self.status = label("")
+        self.status = label("", "status")
         self.play = button("▶   Играть", lambda: self.start("game"))
         self.play.setObjectName("play")
         bar = row(self.status, self.slot, self.play)
         bar.setSpacing(13)
         bar.setStretch(0, 2)
-        self.slot.setMinimumWidth(140)
-        self.play.setMinimumWidth(190)
-        bar.setContentsMargins(28, 8, 28, 22)
-        root.addLayout(bar)
+        self.slot.setMinimumWidth(128)
+        self.play.setMinimumWidth(176)
+        bar.setContentsMargins(30, 17, 30, 18)
+        footer = QWidget()
+        footer.setObjectName("footer")
+        footer.setLayout(bar)
+        root.addWidget(footer)
         self.translatable = [(widget, widget.text()) for kind in (QLabel, QPushButton, QCheckBox)
                              for widget in self.findChildren(kind) if widget.text() in TEXT]
         self.lang.currentIndexChanged.connect(self.translate)
@@ -291,6 +285,11 @@ class Launcher(QWidget):
             self.tabs.setTabText(i, self.t(title))
         for i in range(3):
             self.slot.setItemText(i, f"{self.t('Карта')} {i+1}")
+        for widget, title in ((self.slot, "Карта памяти"), (self.volume, "Громкость"),
+                              (self.game_lang, "Язык игры"), (self.scale, "Масштаб рендера"),
+                              (self.aspect, "Формат"), (self.options["refresh"], "Интерполяция, FPS"),
+                              (self.options["aa"], "Сглаживание"), (self.options["filter"], "Фильтр")):
+            widget.setAccessibleName(self.t(title))
         self.refresh_game()
         self.update_game_language()
         self.refresh_card()
@@ -332,7 +331,13 @@ class Launcher(QWidget):
         self.build.setEnabled(ok)
         self.get_ru.setEnabled(ok)
         self.play.setEnabled(ok and installed)
-        self.status.setText(self.t("Готово к запуску" if self.play.isEnabled() else "Откройте вкладку «Игра»"))
+        self.status.setText(self.t("Готово к запуску" if self.play.isEnabled() else
+                                   "Соберите игру" if ok else "Выберите диск для начала"))
+        for widget, primary in ((self.browse_button, not ok), (self.build, ok and not installed)):
+            name = "browse" if primary else ""
+            if widget.objectName() != name:
+                widget.setObjectName(name)
+                widget.style().polish(widget)
         return ok
 
     def browse(self):
@@ -357,11 +362,17 @@ class Launcher(QWidget):
         preview = lib.card_preview(path)
         self.card_preview.setText(preview)
         self.card_preview.setVisible(bool(preview))
-        self.card_info.setText(self.t("На диске" if path.is_file() else "Новая карта") + f"   ·   {path}")
+        state = self.t("На диске" if path.is_file() else "Новая карта")
+        self.card_info.setText(f"{self.slot.currentText()}   ·   {state}   ·   {path.name}")
+        self.card_info.setToolTip(str(path))
         self.export.setEnabled(path.is_file())
         self.history.clear()
         for copy in sorted(path.parent.parent.glob("backups/*.raw"), key=lambda f: f.stat().st_mtime, reverse=True):
             self.history.addItem(datetime.fromtimestamp(copy.stat().st_mtime).strftime("%d.%m.%Y   %H:%M:%S") + "   " + copy.stem[:8], str(copy))
+        if self.history.count():
+            self.history.setCurrentIndex(0)
+        self.history.setPlaceholderText(self.t("Копий пока нет"))
+        self.history.setEnabled(self.history.count() > 0)
         self.recover.setEnabled(self.history.count() > 0)
 
     def transfer(self, source, target):
@@ -425,6 +436,7 @@ class Launcher(QWidget):
             self.settings.setValue("ru", self.game_lang.currentData() == "ru")
         for name, value in (("slot", self.slot.currentIndex()),
                             ("scale", self.scale.currentIndex()+1), ("fullscreen", self.full.isChecked()),
+                            ("surround", self.surround.isChecked()), ("perPixel", self.pixel.isChecked()),
                             ("fast-load", self.fast.isChecked()), ("autoMods", self.auto.isChecked()),
                             ("volume", self.volume.value()), ("hd", self.hd.isChecked())):
             self.settings.setValue(name, value)
@@ -461,6 +473,8 @@ class Launcher(QWidget):
                 QMessageBox.warning(self, self.t("Подготовка карты"), self.t(str(err)))
                 return
             env.insert("GCN_VOLUME", str(self.volume.value()))
+            if self.surround.isChecked():
+                env.insert("GCN_AUDIO_CHANNELS", "6")
             if self.game_lang.currentData() == "ru":
                 env.insert("GCN_MOD", str(self.ru))
             if self.hd.isChecked():
@@ -474,8 +488,10 @@ class Launcher(QWidget):
             controller.configure(env, self.settings)
             for key, box in self.options.items():
                 if box.currentIndex():
-                    value = box.currentText().lower()
+                    value = box.currentData() or box.currentText().lower()
                     args.append("--widescreen" if value == "16:9" else f"--{key}={value}")
+            if self.pixel.isChecked():
+                args.append("--lighting=pixel")
             if self.fast.isChecked():
                 args.append("--fast-load")
         else:

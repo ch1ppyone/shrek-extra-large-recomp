@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/logo.png" width="355" alt="Shrek Extra Large Recomp">
+<img src="extra-large-recomp/launcher/art/logo.png" width="355" alt="Shrek Extra Large Recomp">
 
 # Shrek Extra Large Recompiled
 
@@ -31,6 +31,8 @@
 
 The [mod prerelease](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/mods-v0.1.0-alpha.1) contains two optional ZIPs. You can play offline once the game has been built.
 
+Updating an existing installation? Select **Game → Rebuild** once after updating the sources to make new graphics and audio options available. Your saves and installed mods stay in the same library.
+
 ## Supported platforms
 
 | Target | Current build | Start here |
@@ -46,9 +48,17 @@ The [mod prerelease](https://github.com/ch1ppyone/shrek-extra-large-recomp/relea
 | --- | --- | --- |
 | [![Game tab](docs/images/launcher.png)](docs/images/launcher.png) | [![Graphics tab](docs/images/graphics.png)](docs/images/graphics.png) | [![Controller settings](docs/images/controls.png)](docs/images/controls.png) |
 
-Start with **4:3** for the original framing. On desktop, **16:9**, **16:10** and **21:9** show more of the 3D world. Menus and movies keep their original proportions. Render scale, FXAA and texture filtering are independent of the HD pack.
+Use the language selector under the artwork to switch the launcher between English and Russian. **Game language** controls the text in the game separately.
 
-**Interpolation** targets 60, 120 or 144 displayed frames per second. It draws intermediate positions for matching geometry between game frames. The original game still controls physics and input timing. During cuts, movies and demanding scenes the renderer can skip intermediate frames. Actual frame rate depends on your display and GPU.
+Start with **4:3** for the original framing. On desktop, **16:9**, **16:10** and **21:9** show more of the 3D world. Menus and movies keep their original proportions. Render scale, anti-aliasing and texture filtering work independently of the HD pack.
+
+**Anti-aliasing** offers FXAA or MSAA at 2×, 4× and 8×. MSAA smooths polygon edges. The log shows the sample count supported at your chosen resolution. Start at 2× if performance drops.
+
+**Per-pixel lighting** calculates light across the surfaces of lit models. Leave it off for the original vertex lighting. The first appearance of a new material can take longer while the driver compiles its shader.
+
+**5.1 from stereo** in the Game tab sends the original mix to six channels. The centre carries shared audio, the surrounds carry stereo differences and the subwoofer receives low frequencies. The game defaults to stereo and falls back to it if six channels are unavailable.
+
+**Interpolation** offers desktop targets from 60 to 360 FPS. It draws intermediate positions for matching geometry between game frames. The original game still controls physics and input timing. During cuts, movies and demanding scenes the renderer can skip intermediate frames. Actual frame rate depends on your display and GPU.
 
 **Fast loading** shortens the simulated DVD transfer delay. Turn it off if a transition behaves unexpectedly.
 
@@ -81,7 +91,7 @@ Choose one of three independent memory cards before playing. Desktop makes a bac
 
 ## How it works
 
-The build uses [gcn-recomp](https://github.com/ethannicholas/gcn-recomp) to translate PowerPC code from the disc into C. A native compiler links it to a runtime that handles GameCube graphics, disc reads, audio, input and memory cards.
+The build uses [gcn-recomp](https://github.com/ethannicholas/gcn-recomp) to translate PowerPC code from the disc into C. A native compiler builds that C code ahead of time. At runtime, indirect branches look up compiled functions by address. There is no PowerPC interpreter fallback. The game links to a runtime that handles GameCube graphics, disc reads, audio, input and memory cards.
 
 Changing levels involves a **warm start**. The game passes 376 bytes of state across a restart of its entry point. The runtime resets the previous scene and resumes with the requested level. Progress on the memory card persists independently.
 
@@ -90,7 +100,7 @@ Changing levels involves a **warm start**. The game passes 376 bytes of state ac
 - **Disc rejected** — Check the region and revision. A full USA ISO is 1,459,978,240 bytes. Use [the build guide](docs/BUILD.md#disc-formats) for compressed formats.
 - **The build stops** — Open **Log**, check the toolchain with the launcher’s `--check` option, then choose **Rebuild**.
 - **A mod fails verification** — Use the ZIP from the linked prerelease without repacking it. Check the original disc if the translation cannot be reconstructed.
-- **Graphics glitches** — Return to 4:3, disable interpolation and HD textures, and restore GX filtering. Re-enable options one at a time.
+- **Graphics glitches** — Return to 4:3 and GX filtering. Turn off interpolation, anti-aliasing, per-pixel lighting and HD textures. Re-enable options one at a time.
 
 ## AI Usage & Contribution Policy
 

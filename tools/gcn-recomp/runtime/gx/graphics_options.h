@@ -1,4 +1,5 @@
 #pragma once
+#include <charconv>
 #include <string_view>
 
 namespace gx {
@@ -15,6 +16,8 @@ struct Aspect {
 struct GraphicsOptions {
     Aspect aspect;
     bool fxaa = false;
+    int msaa = 0;
+    bool per_pixel = false;
     int filter = 0;  // 0 is GX, 1 is linear, larger values request anisotropic sampling.
     int refresh = 0;
     bool fast_load = false;
@@ -25,18 +28,29 @@ struct GraphicsOptions {
         else if (arg == "--aspect=4:3") aspect = {};
         else if (arg == "--aspect=16:10") aspect = {16, 10};
         else if (arg == "--aspect=21:9") aspect = {21, 9};
-        else if (arg == "--aa=off" || arg == "--aa=fxaa") fxaa = arg == "--aa=fxaa";
+        else if (arg.starts_with("--aa=")) {
+            const auto mode = arg.substr(5);
+            if (mode == "off" || mode == "fxaa") msaa = 0;
+            else if (mode == "msaa2" || mode == "msaa4" || mode == "msaa8") msaa = mode.back() - '0';
+            else return -1;
+            fxaa = mode == "fxaa";
+        } else if (arg == "--lighting=pixel" || arg == "--lighting=vertex")
+            per_pixel = arg == "--lighting=pixel";
         else if (arg == "--filter=native") filter = 0;
         else if (arg == "--filter=linear") filter = 1;
         else if (arg == "--filter=4x") filter = 4;
         else if (arg == "--filter=8x") filter = 8;
         else if (arg == "--filter=16x") filter = 16;
-        else if (arg == "--refresh=60") refresh = 60;
-        else if (arg == "--refresh=120") refresh = 120;
-        else if (arg == "--refresh=144") refresh = 144;
-        else if (arg == "--fast-load") fast_load = true;
-        else if (arg.find("--aspect=") == 0 || arg.find("--aa=") == 0 ||
-                 arg.find("--filter=") == 0 || arg.find("--refresh=") == 0) return -1;
+        else if (arg.starts_with("--refresh=")) {
+            const auto value = arg.substr(10);
+            const auto end = value.data() + value.size();
+            int hz = 0;
+            const auto [last, error] = std::from_chars(value.data(), end, hz);
+            if (error != std::errc{} || last != end || hz < 60 || hz > 360) return -1;
+            refresh = hz;
+        } else if (arg == "--fast-load") fast_load = true;
+        else if (arg.starts_with("--aspect=") || arg.starts_with("--filter=") ||
+                 arg.starts_with("--lighting=")) return -1;
         else return 0;
         return 1;
     }

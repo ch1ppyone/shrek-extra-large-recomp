@@ -26,6 +26,19 @@ struct GpuVertex {
     uint32_t src_draw;
 };
 
+// Fixed once during render_init, before starting the guest and XF workers.
+inline bool g_per_pixel = false;
+struct LightingVertex {
+    float normal[3];
+    uint8_t raw[2][4];  // material/ambient inputs before vertex lighting
+};
+struct PixelLights {
+    float data[44][4];  // two materials, two ambients, then five vectors per light
+};
+inline uint32_t light_mask(uint32_t ctrl) {
+    return ((ctrl >> 2) & 0xF) | (((ctrl >> 11) & 0xF) << 4);
+}
+
 // Decoded texture (RGBA8), immutable once created.
 struct TexData {
     uint32_t id;
@@ -67,6 +80,8 @@ struct PixelState {
     // The game's tag for the draws (set_draw_tag) where the command stream had got to
     // when this state was taken; 0 for none.
     uint8_t tag;
+    uint32_t lighting;  // 1-based index into Batch::lights, 0 for vertex lighting
+    uint16_t light_ctrl[4];  // RGB0, A0, RGB1, A1, zero for the original XF result
 };
 
 // A game's own say over what an eye draws, on top of the eye hook: called once per pixel
@@ -202,7 +217,9 @@ struct Cmd {
 // What the GPU is given of a vertex with `ntex` texture coordinates: the leading bytes of
 // a GpuVertex -- position, both colours, then that many coordinates.
 constexpr uint32_t kPackedHead = 20;
-inline uint32_t packed_stride(uint32_t ntex) { return kPackedHead + 12 * ntex; }
+inline uint32_t packed_stride(uint32_t ntex) {
+    return kPackedHead + 12 * ntex + (g_per_pixel ? sizeof(LightingVertex) : 0);
+}
 inline uint32_t draw_ntex(const PixelState& st) { return st.num_texgens > 8 ? 8 : st.num_texgens; }
 static_assert(offsetof(GpuVertex, tex) == kPackedHead, "a packed vertex is a GpuVertex's leading bytes");
 
@@ -213,6 +230,9 @@ struct Batch {
     // repeating vertices, which would nearly double the buffer -- and this buffer is
     // uploaded and fetched for every pass of every frame.
     std::vector<GpuVertex> verts;
+    // Optional attributes are appended after the active texture coordinates in packed.
+    std::vector<LightingVertex> lighting_vertices;
+    std::vector<PixelLights> lights;
     // The same vertices as the GPU takes them. A GpuVertex has room for eight texture
     // coordinates, and a draw uses about two: uploading `verts` as it is sent a frame of a
     // hundred thousand vertices as twelve megabytes, two thirds of them unused, and the

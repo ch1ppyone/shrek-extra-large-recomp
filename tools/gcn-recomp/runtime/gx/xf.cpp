@@ -102,6 +102,8 @@ Batch::~Batch() {
     b.pooled = true;
     b.cmds.swap(cmds);
     b.verts.swap(verts);
+    b.lighting_vertices.swap(lighting_vertices);
+    b.lights.swap(lights);
     b.packed.swap(packed);
     b.indices.swap(indices);
     b.states.swap(states);
@@ -111,6 +113,8 @@ Batch::~Batch() {
     // Emptied now, on the thread that is done with it: the decoded textures go with it.
     b.cmds.clear();
     b.verts.clear();
+    b.lighting_vertices.clear();
+    b.lights.clear();
     b.packed.clear();
     b.indices.clear();
     b.states.clear();
@@ -507,7 +511,7 @@ static void load_light(int i) {
 
 // Compute light accumulation for one channel component set (rgb or alpha).
 static void light_channel(uint32_t ctrl, Vec3 pos, Vec3 nrm, float lacc[4], bool alpha) {
-    uint32_t mask = ((ctrl >> 2) & 0xF) | (((ctrl >> 11) & 0xF) << 4);
+    uint32_t mask = light_mask(ctrl);
     uint32_t diff = (ctrl >> 7) & 3;
     uint32_t attn = (ctrl >> 9) & 3;
     for (int i = 0; i < 8; i++) {
@@ -707,7 +711,7 @@ static void load_xf_plan() {
 static uint32_t g_draw_seq;  // front-end draws so far, stamped into each vertex
 static thread_local uint32_t t_draw_seq;  // the draw being transformed
 
-static void transform_vertex(const InVertex& v, GpuVertex& o, bool has_nrm) {
+static void transform_vertex(const InVertex& v, GpuVertex& o, bool has_nrm, LightingVertex* lit) {
     o.src_idx = v.pos_idx;
     o.src_draw = t_draw_seq;
     if (v.pnmtx != g_mtx_cached) load_matrices(v.pnmtx);
@@ -724,6 +728,14 @@ static void transform_vertex(const InVertex& v, GpuVertex& o, bool has_nrm) {
                             nm[6] * a[0] + nm[7] * a[1] + nm[8] * a[2]));
     };
     Vec3 nrm = has_nrm ? nmul(v.nrm) : v3(0, 0, 1);
+    if (lit) {
+        lit->normal[0] = nrm.x;
+        lit->normal[1] = nrm.y;
+        lit->normal[2] = nrm.z;
+        for (int c = 0; c < 2; ++c)
+            for (int k = 0; k < 4; ++k)
+                lit->raw[c][k] = uint8_t(v.col[c] >> (24 - 8 * k));
+    }
     // Only an emboss texgen reads these; see g_need_tangents. Not normalised: GX does not,
     // and a game scales them so that the light's direction along them is the bump's offset
     // in texture coordinates. Normalised, the offset was a sizeable fraction of the
@@ -880,13 +892,76 @@ static bool pos_matrix_is_view_space(uint8_t pnmtx) {
     return fabsf(m00 * m00 + m02 * m02 - 1.0f) < 1e-3f;
 }
 
+// Snapshot the same GX registers as load_chan/load_light at draw submission.
+// The GPU may still be rendering the previous frame when XF changes again.
+static uint32_t snapshot_lights(PixelState& st) {
+    if (st.view_space || st.proj[6] != 0 || !st.num_colors || st.num_colors > 2) return 0;
+    for (auto copy : st.tex_is_efb) if (copy) return 0;
+    // Ignore channels no combiner reads. GX often leaves the last model's
+    // light registers active across texture-only passes.
+    uint32_t raster = 0;
+    const uint32_t stages = ((st.bp[0] >> 10) & 15) + 1;
+    for (uint32_t i = 0; i < stages; ++i) {
+        const uint32_t ch = (st.bp[0x28 + i / 2] >> (12 * (i & 1) + 7)) & 7;
+        if (ch >= st.num_colors) continue;
+        for (int k = 0; k < 4; ++k) {
+            uint32_t c = (st.bp[0xc0 + i * 2] >> (4 * k)) & 15;
+            uint32_t a = (st.bp[0xc1 + i * 2] >> (4 + 3 * k)) & 7;
+            if (c == 10 || c == 11 || a == 5) raster |= 1u << ch;
+        }
+    }
+    PixelLights lights{};
+    uint16_t controls[4]{};
+    uint32_t used = 0, attenuated = 0;
+    for (int ch = 0; ch < st.num_colors; ++ch) {
+        if (!(raster & (1u << ch))) continue;
+        unpack_rgba(g_state.xf_regs[0x0C + ch], lights.data[ch]);
+        unpack_rgba(g_state.xf_regs[0x0A + ch], lights.data[2 + ch]);
+        for (int alpha = 0; alpha < 2; ++alpha) {
+            uint32_t ctrl = g_state.xf_regs[0x0E + 2 * alpha + ch] & 0x7fff;
+            if (!(ctrl & 2) || !light_mask(ctrl)) continue;
+            if (((ctrl >> 7) & 3) == 3) return 0;
+            controls[2 * ch + alpha] = uint16_t(ctrl);
+            used |= light_mask(ctrl);
+            if (ctrl & (1u << 9)) attenuated |= light_mask(ctrl);
+        }
+    }
+    if (!used) return 0;
+    for (int i = 0; i < 8; ++i) {
+        if (!(used & (1u << i))) continue;
+        const uint32_t base = 0x600 + i * 16;
+        auto* light = lights.data + 4 + i * 5;
+        unpack_rgba(g_state.xf_mem[base + 3], light[0]);
+        constexpr int fields[] = {10, 13, 4, 7};  // pos, dir, cosatt, distatt
+        const int vectors = (attenuated & (1u << i)) ? 4 : 1;
+        for (int j = 0; j < vectors; ++j)
+            for (int k = 0; k < 3; ++k) {
+                float v = xf_f(base + fields[j] + k);
+                if (!std::isfinite(v)) return 0;
+                light[1 + j][k] = v;
+            }
+    }
+    memcpy(st.light_ctrl, controls, sizeof(controls));
+    auto& list = batch().lights;
+    if (list.empty() || memcmp(&list.back(), &lights, sizeof(lights)) != 0) list.push_back(lights);
+    return (uint32_t)list.size();
+}
+
 // `view_space` is pos_matrix_is_view_space() for the draw: the game put these vertices in
 // view space itself instead of placing them in the world. See PixelState.
-static uint32_t snapshot_state(bool view_space) {
+static uint32_t snapshot_state(bool view_space, bool lightable) {
     // Nothing the state is built from has changed since the last draw, so the answer is
     // the last answer. This is the common case by a wide margin -- see State::pixel_dirty.
-    if (g_have_last_state && !g_state.pixel_dirty && g_last_state.view_space == view_space)
+    // A light or material write normally affects XF alone, so pixel_dirty misses it.
+    static bool last_lightable;
+    static uint32_t regs_gen, light_gen;
+    if (g_have_last_state && !g_state.pixel_dirty && g_last_state.view_space == view_space &&
+        last_lightable == lightable && (!lightable || (regs_gen == g_state.xf_gen[XF_REGS] &&
+                                                        light_gen == g_state.xf_gen[XF_LIGHT])))
         return g_last_state_idx;
+    last_lightable = lightable;
+    regs_gen = g_state.xf_gen[XF_REGS];
+    light_gen = g_state.xf_gen[XF_LIGHT];
     g_state.pixel_dirty = false;
     PixelState st;
     memset(&st, 0, sizeof(st));
@@ -913,6 +988,7 @@ static uint32_t snapshot_state(bool view_space) {
     for (uint32_t i = 0; i < nind; i++) used |= 1u << ((g_state.bp[0x27] >> (6 * i)) & 7);
     for (int m = 0; m < 8; m++)
         if (used & (1u << m)) resolve_texture(st, m);
+    if (lightable) st.lighting = snapshot_lights(st);
     if (g_have_last_state && memcmp(&st, &g_last_state, sizeof(st)) == 0) return g_last_state_idx;
     g_last_state = st;
     g_have_last_state = true;
@@ -1057,6 +1133,14 @@ static void line_point_tex_offset(const Batch& b, uint32_t cmd, uint8_t* dst, ui
     }
 }
 
+static inline void pack_vertex(const Batch& b, uint32_t v, uint8_t* dst, uint32_t stride) {
+    if (g_per_pixel) {
+        stride -= sizeof(LightingVertex);
+        memcpy(dst + stride, &b.lighting_vertices[v], sizeof(LightingVertex));
+    }
+    memcpy(dst, &b.verts[v], stride);
+}
+
 // For a batch whose vertices were transformed as they arrived (xf_sync): packs them all.
 static void pack_all(Batch& b) {
     layout_packed(b);
@@ -1066,7 +1150,7 @@ static void pack_all(Batch& b) {
         uint32_t stride;
         uint8_t* dst = packed_dest(b, (uint32_t)i, c.vfirst, stride);
         uint8_t* const first = dst;
-        for (uint32_t v = c.vfirst; v < c.vfirst + c.vcount; v++, dst += stride) memcpy(dst, &b.verts[v], stride);
+        for (uint32_t v = c.vfirst; v < c.vfirst + c.vcount; v++, dst += stride) pack_vertex(b, v, dst, stride);
         line_point_tex_offset(b, (uint32_t)i, first, stride, c.vcount);
     }
 }
@@ -1196,14 +1280,15 @@ static void transform_draw(const Pending& pd, const XfDraw& d, Batch& b) {
     GpuVertex* out = b.verts.data() + d.first_out;
     uint32_t stride = 0;
     uint8_t* dst = packed_dest(b, d.cmd, d.first_out, stride);
+    LightingVertex* lit = g_per_pixel ? b.lighting_vertices.data() + d.first_out : nullptr;
     if (!dst) {
-        for (uint32_t i = 0; i < d.count; i++) transform_vertex(in[i], out[i], d.has_nrm);
+        for (uint32_t i = 0; i < d.count; i++) transform_vertex(in[i], out[i], d.has_nrm, lit ? lit + i : nullptr);
         return;
     }
     uint8_t* const first = dst;
     for (uint32_t i = 0; i < d.count; i++, dst += stride) {
-        transform_vertex(in[i], out[i], d.has_nrm);
-        memcpy(dst, &out[i], stride);
+        transform_vertex(in[i], out[i], d.has_nrm, lit ? lit + i : nullptr);
+        pack_vertex(b, d.first_out + i, dst, stride);
     }
     line_point_tex_offset(b, d.cmd, first, stride, d.count);
 }
@@ -1445,6 +1530,7 @@ static void draw_impl(const DrawCall& dc) {
     Batch& b = batch();
     const uint32_t base = (uint32_t)b.verts.size();
     b.verts.resize(base + dc.count);
+    if (g_per_pixel) b.lighting_vertices.resize(base + dc.count);
     XfDraw d;
     d.first_in = first_in;
     d.first_out = base;
@@ -1490,7 +1576,7 @@ static void draw_impl(const DrawCall& dc) {
     const uint32_t pnmtx0 = g_in[0].pnmtx;
     const bool mtx_cached = c_gen == g_state.xf_gen[XF_MTX] && c_pnmtx == pnmtx0 && c_mtxs_size == b.mtxs.size();
     if (!mtx_cached) c_view_space = pos_matrix_is_view_space(pnmtx0);
-    uint32_t state = snapshot_state(c_view_space);
+    uint32_t state = snapshot_state(c_view_space, g_per_pixel && d.has_nrm && dc.prim <= PRIM_TRIFAN);
     if (g_mtxlog) {
         // GCN_WATCH=a,b,c prints those guest addresses every frame. Sparse snapshots cannot
         // tell a steady flag from one that blinks, so this samples every frame.

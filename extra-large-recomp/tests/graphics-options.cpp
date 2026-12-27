@@ -109,7 +109,7 @@ static void check_motion() {
     copy.copy.writeback = true;
     b.cmds.insert(b.cmds.begin(), copy);
     assert(!m.replayable(b, 480));
-    for (unsigned rate : {60,120,144}) {
+    for (unsigned rate = 60; rate <= 360; ++rate) {
         gx::Cadence clock;
         unsigned count = 0;
         for (int i = 0; i < 60; ++i) count += clock.slices(rate, 1);
@@ -187,6 +187,19 @@ static void check_gl(const char* ratio) {
     assert(std::abs(mid - width / 2) <= 1);
     assert(gx::render_motion(b, a, 3, [](unsigned i) { assert(i == 1); return false; }));
     assert(center() == end && gx::present_count() == 3);
+    for (unsigned slices : {6u, 12u}) {
+        unsigned shown = 0, count = gx::present_count();
+        int last = start;
+        assert(gx::render_motion(b, a, slices, [&](unsigned i) {
+            const int pos = center();
+            assert(i == ++shown && last < pos && pos < end);
+            assert(std::abs(pos - (start + (end - start) * float(i) / slices)) <= 2.0f);
+            last = pos;
+            return true;
+        }));
+        assert(shown + 1 == slices && center() == end && gx::present_count() == count + 1);
+        printf("PASS  %u to 360, %u intermediate draws, one game frame\n", 360/slices, shown);
+    }
     b.states[0].proj[6] = 1;
     assert(gx::render_execute(b));
     assert(filter() == GL_NEAREST && glGetError() == GL_NO_ERROR);
@@ -208,14 +221,26 @@ int main(int argc, char** argv) {
     assert(g.parse("--aspect=4:3") == 1 && g.parse("--refresh=144") == 1 && g.refresh == 144);
     assert(g.parse("--aa=fxaa") == 1 && g.fxaa && g.parse("--filter=16x") == 1 && g.filter == 16);
     assert(g.parse("--fast-load") == 1 && g.fast_load);
-    assert(g.parse("--aa=none") == -1 && g.parse("--refresh=145") == -1 && g.parse("--fast") == 0);
+    assert(!g.per_pixel && g.msaa == 0);
+    assert(g.parse("--aa=msaa2") == 1 && g.msaa == 2 && !g.fxaa);
+    assert(g.parse("--aa=msaa4") == 1 && g.msaa == 4 && !g.fxaa);
+    assert(g.parse("--aa=msaa8") == 1 && g.msaa == 8 && !g.fxaa);
+    assert(g.parse("--aa=off") == 1 && !g.msaa && !g.fxaa);
+    assert(g.parse("--lighting=pixel") == 1 && g.per_pixel);
+    assert(g.parse("--lighting=vertex") == 1 && !g.per_pixel);
+    assert(g.parse("--refresh=165") == 1 && g.refresh == 165);
+    assert(g.parse("--refresh=360") == 1 && g.refresh == 360);
+    for (auto arg : {"--aa=none", "--aa=msaa3", "--lighting=bad", "--refresh=", "--refresh=59",
+                     "--refresh=361", "--refresh=90x", "--refresh=99999999999"})
+        assert(g.parse(arg) == -1);
+    assert(g.refresh == 360 && g.parse("--fast") == 0);
     const auto normal = dvd(false, 0xa8);
     const auto fast = dvd(true, 0xa8);
     assert(fast < normal && fast > 0 && ram[65535] == 0x5a);
     const auto seek = dvd(false, 0xab);
     assert(dvd(true, 0xab) == seek);
     check_motion();
-    puts("PASS  Graphics settings, DI, geometry, cut detection, 30/60 to 60/120/144 cadence");
+    puts("PASS  Graphics settings, DI, geometry, cut detection, 30/60 to all targets from 60 through 360");
 #ifdef __APPLE__
     check_gl(argv[1]);
 #endif

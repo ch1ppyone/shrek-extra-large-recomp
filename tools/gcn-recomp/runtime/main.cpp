@@ -523,6 +523,7 @@ int main(int argc, char** argv) {
                 else
                     snprintf(title, sizeof(title), GCN_APP_LABEL " - %.1f fps", frames / secs);
                 SDL_SetWindowTitle(win, title);
+                if (hidden && interpolate) fprintf(stderr, "[fps] %s\n", title);
                 extra = 0;
                 frames = 0;
                 t0 = now;

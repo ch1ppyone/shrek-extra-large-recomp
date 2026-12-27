@@ -24,6 +24,7 @@ ShaderKey make_shader_key(const PixelState& st) {
     memset(&k, 0, sizeof(k));
     const uint32_t* bp = st.bp;
     k.genmode = bp[0x00] & ~0xC000u;  // without cull mode
+    if (st.lighting) memcpy(k.light_ctrl, st.light_ctrl, sizeof(k.light_ctrl));
     uint32_t nstages = ((bp[0x00] >> 10) & 15) + 1;
     uint32_t nind = (bp[0x00] >> 16) & 7;
     for (uint32_t i = 0; i < (nstages + 1) / 2; i++) k.order[i] = bp[0x28 + i];
@@ -67,6 +68,7 @@ void canonicalize_shader_key(ShaderKey& k) {
     const uint32_t nstages = ((k.genmode >> 10) & 15) + 1;
     const uint32_t nind = (k.genmode >> 16) & 7;
     k.genmode &= (15u << 10) | (7u << 16) | (1u << 19);  // stages, indirect stages, z freeze
+    if (!g_per_pixel) memset(k.light_ctrl, 0, sizeof(k.light_ctrl));
     // Of the konstant selectors only the swap tables (bits 0-3) are compiled in, and only
     // those a stage refers to. Which konstant each stage reads is a uniform (u_kstage): a
     // game sets it per material, often leaving it as it was on a stage that reads none,
@@ -199,6 +201,15 @@ std::string gen_vertex_shader() {
 layout(location = 0) in vec3 a_pos;
 layout(location = 1) in vec4 a_col0;
 layout(location = 2) in vec4 a_col1;
+)";
+    if (g_per_pixel) s += R"(
+layout(location = 11) in vec3 a_normal;
+layout(location = 12) in vec4 a_raw0;
+layout(location = 13) in vec4 a_raw1;
+out vec4 v_light_pos;
+out vec3 v_normal;
+out vec4 v_raw0;
+out vec4 v_raw1;
 )";
     // GLSL ES does not allow arrays of vertex inputs ("cannot declare arrays of this
     // qualifier"), though desktop GLSL does, so declare the eight texture coordinate
@@ -393,6 +404,12 @@ void main() {
     v_col0 = a_col0;
     v_col1 = a_col1;
 )";
+    if (g_per_pixel) s += R"(
+    v_light_pos = vec4(a_pos, dot(a_normal, a_normal) > 0.5 ? 1.0 : 0.0);
+    v_normal = a_normal;
+    v_raw0 = a_raw0;
+    v_raw1 = a_raw1;
+)";
     for (int i = 0; i < 8; i++) {
         snprintf(buf, sizeof(buf),
                  "    v_tex[%d] = a_tex%d + vec3(dot(u_uvgrad[%d].xy, push_d), dot(u_uvgrad[%d].zw, push_d), 0.0);\n",
@@ -402,6 +419,42 @@ void main() {
     s += "}\n";
     return s;
 }
+
+// Mirror XF light_channel in game view space. The TEV still sees two 8-bit
+// raster colours, including the original vertex result for unlit components.
+static const char* kPixelLighting = R"(
+in vec4 v_light_pos;
+in vec3 v_normal;
+in vec4 v_raw0;
+in vec4 v_raw1;
+uniform vec4 u_lights[44];
+
+vec3 gx_unit(vec3 v) {
+    float d = length(v);
+    return d > 0.0 ? v / d : v;
+}
+
+float gx_lit(vec3 normal, int diff, int attn, vec3 pos, vec3 axis, vec3 ca, vec3 da) {
+    vec3 delta = pos - v_light_pos.xyz;
+    vec3 dir = gx_unit(delta);
+    float nd = dot(normal, dir);
+    float a = 1.0;
+    if (attn == 1 || attn == 3) {
+        float c, den;
+        if (attn == 1) {
+            c = nd >= 0.0 ? max(0.0, dot(normal, axis)) : 0.0;
+            if (diff != 0) da = gx_unit(da);
+            den = dot(da, vec3(1.0, c, c*c));
+        } else {
+            c = max(0.0, dot(dir, axis));
+            den = dot(da, vec3(1.0, length(delta), dot(delta, delta)));
+        }
+        float num = max(0.0, dot(ca, vec3(1.0, c, c*c)));
+        a = den != 0.0 ? num / den : 0.0;
+    }
+    return a * (diff == 1 ? nd : diff == 2 ? max(0.0, nd) : 1.0);
+}
+)";
 
 std::string gen_pixel_shader(const ShaderKey& k) {
     static const int tev_stop = getenv("GCN_TEV_STOP") ? atoi(getenv("GCN_TEV_STOP")) : -1;
@@ -477,9 +530,44 @@ std::string gen_pixel_shader(const ShaderKey& k) {
     // flat path is unaffected. See apply_state().
     s += "uniform vec2 u_screen_ripple;\n";
     s += "#define sample_tex(m, uv) ivec4(round(texture(u_tex[m], (uv)) * 255.0))\n";
+    const bool lit = k.light_ctrl[0] || k.light_ctrl[1] || k.light_ctrl[2] || k.light_ctrl[3];
+    if (lit) s += kPixelLighting;
     s += "void main() {\n";
     s += "  ivec4 prev = u_reg[0], c0 = u_reg[1], c1 = u_reg[2], c2 = u_reg[3];\n";
     s += "  ivec4 col0 = ivec4(round(v_col0 * 255.0)), col1 = ivec4(round(v_col1 * 255.0));\n";
+    if (lit) {
+        s += R"(
+    float normal2 = dot(v_normal, v_normal);
+    if (v_light_pos.w > 0.99999 && normal2 > 1e-8 && normal2 < 1.001) {
+        vec3 normal = v_normal * inversesqrt(normal2);
+)";
+        // Emit only the selected lights, with constant uniform indices. Some
+        // desktop drivers lower dynamic indexing to a search over all 44 slots.
+        for (int ch = 0; ch < 2; ++ch) {
+            const bool both = k.light_ctrl[ch * 2] == k.light_ctrl[ch * 2 + 1];
+            for (int alpha = 0; alpha < (both ? 1 : 2); ++alpha) {
+                const int ctrl = k.light_ctrl[ch * 2 + alpha];
+                if (!ctrl) continue;
+                W("      {\n");
+                if (ctrl & 1) W("        vec4 mat = v_raw%d;\n", ch);
+                else W("        vec4 mat = u_lights[%d];\n", ch);
+                if (ctrl & 64) W("        vec4 sum = v_raw%d;\n", ch);
+                else W("        vec4 sum = u_lights[%d];\n", 2 + ch);
+                for (int i = 0; i < 8; ++i) {
+                    if (!(light_mask(ctrl) & (1u << i))) continue;
+                    const int b = 4 + 5 * i;
+                    W("        sum += u_lights[%d] * gx_lit(normal,%d,%d,u_lights[%d].xyz,"
+                      "u_lights[%d].xyz,u_lights[%d].xyz,u_lights[%d].xyz);\n",
+                      b, (ctrl >> 7) & 3, (ctrl >> 9) & 3, b+1, b+2, b+3, b+4);
+                }
+                const char* part = both ? "rgba" : alpha ? "a" : "rgb";
+                W("        col%d.%s = ivec4(round(mat * clamp(sum, 0.0, 1.0) * 255.0)).%s;\n",
+                  ch, part, part);
+                W("      }\n");
+            }
+        }
+        W("    }\n");
+    }
     s += "  ivec4 tex = ivec4(0), ras = ivec4(0), konst = ivec4(0);\n";
     s += "  int alphabump = 0;\n";
     s += "  ivec4 snap = ivec4(0);\n";  // GCN_SNAP target; unused unless GCN_SHOW=snap

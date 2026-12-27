@@ -12,6 +12,7 @@ import zipfile
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "launcher"))
 from launcher import QApplication, Launcher
+from theme import Cover
 from PyQt6.QtGui import QImage, QColor
 import library as lib
 
@@ -66,6 +67,27 @@ class LauncherTests(unittest.TestCase):
             self.assertIn("Partial", w.language_note.text())
         w.close()
 
+    def test_artwork_and_tabs(self):
+        w = Launcher(self.root)
+        self.addCleanup(w.close)
+        w.show()
+        cover = w.findChild(Cover)
+        self.assertFalse(cover.logo.isNull() or cover.scene.isNull() or w.windowIcon().isNull())
+        self.assertFalse(w.history.isEnabled())
+        self.assertEqual(w.history.placeholderText(), "No backups yet")
+        lib.write_file(w.card, blank_card())
+        lib.backup(w.card)
+        for language in (0, 1):
+            w.lang.setCurrentIndex(language)
+            self.assertTrue(w.history.isEnabled() and w.history.currentData())
+            self.assertEqual(w.card_info.toolTip(), str(w.card))
+            for idx in range(w.tabs.count()):
+                w.tabs.setCurrentIndex(idx)
+                self.app.processEvents()
+                self.assertFalse(w.tabs.tabIcon(idx).isNull())
+                self.assertTrue(w.tabs.currentWidget().isVisible())
+                self.assertTrue(w.play.isVisible() and w.slot.isVisible() and w.lang.isVisible())
+
     def test_wide_launch(self):
         for wide in (False, True):
             w = Launcher(self.root)
@@ -73,6 +95,30 @@ class LauncherTests(unittest.TestCase):
             with patch.object(w, "refresh_game", return_value=True), patch.object(w.proc, "start") as launch:
                 w.start("game")
                 self.assertEqual("--widescreen" in launch.call_args.args[1], wide)
+            w.action = ""
+            w.close()
+
+    def test_optional_msaa_lighting_surround_and_360(self):
+        for index, aa in enumerate(["—", "MSAA 2×", "MSAA 4×", "MSAA 8×"]):
+            w = Launcher(self.root)
+            self.assertEqual(w.pixel.isChecked(), index > 1)
+            self.assertEqual(w.surround.isChecked(), index > 1)
+            w.options["aa"].setCurrentText(aa)
+            if index:
+                w.options["refresh"].setCurrentText("360")
+                w.pixel.setChecked(True)
+                w.surround.setChecked(True)
+            w.close()
+            w = Launcher(self.root)
+            with patch.object(w, "refresh_game", return_value=True), patch.object(w.proc, "start") as launch:
+                w.start("game")
+                args = launch.call_args.args[1]
+                env = w.proc.processEnvironment()
+                self.assertEqual(env.value("GCN_AUDIO_CHANNELS"), "6" if index else "")
+                self.assertEqual("--refresh=360" in args, bool(index))
+                self.assertEqual("--lighting=pixel" in args, bool(index))
+                self.assertEqual([a for a in args if a.startswith("--aa=")],
+                                 [f"--aa=msaa{2**index}"] if index else [])
             w.action = ""
             w.close()
 
