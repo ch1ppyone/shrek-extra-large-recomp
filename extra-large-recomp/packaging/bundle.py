@@ -54,6 +54,7 @@ def game_sources():
                 "analysis/dtk/GS9E6S.map", "analysis/gcn/tables/*.txt",
                 "analysis/dtk/GS9P6S.map", "analysis/gcn/GS9P6S/tables/*.txt", "scripts/disc-id.py",
                 "src/*.h", "src/intro.cpp", "src/language.cpp", "src/card-ru.cpp", "src/system-ru.cpp",
+                "src/book-prompts.cpp", "src/prompt-text.cpp",
                 "launcher/*.py", "launcher/requirements.txt",
                 "scripts/build-deck.sh", "packaging/linux/.dockerignore",
                 "packaging/linux/Dockerfile", "packaging/linux/Play.sh")),

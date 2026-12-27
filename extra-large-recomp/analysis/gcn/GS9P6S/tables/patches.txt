@@ -105,3 +105,12 @@
 800971D4 { extern int shrek_pal_resume(void); if (shrek_pal_resume()) { c->lr=0x8009723Cu; fn_80096F60(c); c->r[31]=c->r[3]; goto L_80097348; } } c->r[4] = 1;
 80241A20 { extern int shrek_pal_resume(void); c->r[0] = shrek_pal_resume() ? 1 : LD32(c->r[3]+8); }
 80241A2C { extern uint32_t shrek_pal_choose(uint32_t); c->r[11] = shrek_pal_choose(LD32(c->r[3]+12)); }
+
+# Keep prompt text in the language table's own allocation. Preserve the
+# original rows and look up only the controls used by this string ID.
+80084BF8 { extern uint32_t shrek_prompt_size(uint32_t); c->r[3]=shrek_prompt_size(c->r[30]); }
+80084C20 { extern void shrek_prompt_load(uint32_t,uint32_t); ST8(c->r[11]+c->r[30],c->r[0]); shrek_prompt_load(c->r[11],c->r[30]); }
+800850D0 { extern uint32_t shrek_prompt_text(uint8_t*,uint32_t,uint32_t,uint32_t); c->r[3]=shrek_prompt_text(GCN_MEM,LD32(c->r[3]+16u),c->r[4],LD32(c->r[11]+c->r[9])); }
+
+# The tutorial caches wrapped lines until either the ID or input device changes.
+80204A8C { extern int shrek_prompt_refresh(void); c->cr[0] = shrek_prompt_refresh() ? CMPS(1,0) : CMPS((int32_t)c->r[11],(int32_t)c->r[0]); }

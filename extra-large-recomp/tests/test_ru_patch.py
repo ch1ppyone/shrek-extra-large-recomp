@@ -1,4 +1,4 @@
-"""Use SHREK_TEST_DISC=/path/to/GS9E6S.iso to include both local installers."""
+"""Use SHREK_TEST_DISC / SHREK_TEST_PAL for local discs, SHREK_TEST_RELEASE_DIR for upgrades."""
 import hashlib
 import os
 from pathlib import Path
@@ -74,15 +74,28 @@ def make_ciso(iso, ciso):
 
 
 class LocalDiscTests(unittest.TestCase):
+    def install_release_if_available(self, home, image, pal=False):
+        folder = os.getenv("SHREK_TEST_RELEASE_DIR")
+        if not folder:
+            return
+        archive = Path(folder) / ("Shrek-RU-PAL-patch.zip" if pal else "Shrek-RU-patch.zip")
+        self.assertEqual(hashlib.sha256(archive.read_bytes()).hexdigest(),
+                         patch.PAL_PATCH_SHA256 if pal else patch.PATCH_SHA256)
+        self.assertEqual(patch.install_ru_patch(home, image, archive),
+                         library.RELEASE_PAL_PACK_SHA256 if pal else library.RELEASE_RU_PACK_SHA256)
+        if shutil.which("javac") and shutil.which("java"):
+            subprocess.run([*self.java(home), *(["--pal"] if pal else []), image, archive, home], check=True)
+
     @unittest.skipUnless(os.getenv("SHREK_TEST_PAL"), "Requires a local GS9P6S image")
     def test_pal_region(self):
         image = Path(os.environ["SHREK_TEST_PAL"]).resolve()
         pal = Path(os.getenv("SHREK_TEST_PAL_PATCH", PATCH.with_name("Shrek-RU-PAL-patch.zip")))
         with zipfile.ZipFile(pal) as archive:
             self.assertEqual(sorted(archive.namelist()), [name + ".delta" for name in library.RU_ASSETS])
-            self.assertEqual(sum(patch.HEADER.unpack_from(archive.read(n))[-1] for n in archive.namelist()), 17)
+            self.assertEqual(sum(patch.HEADER.unpack_from(archive.read(n))[-1] for n in archive.namelist()), 14)
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
+            self.install_release_if_available(home, image, pal=True)
             self.assertEqual(patch.install_ru_patch(home, image, pal), library.PAL_PACK_SHA256)
             target = home / library.PAL / "mods/ru"
             self.assertFalse((home / "mods").exists())
@@ -113,9 +126,10 @@ class LocalDiscTests(unittest.TestCase):
             self.assertEqual(sorted(archive.namelist()),
                              [name + ".delta" for name in library.RU_ASSETS])
             headers = [patch.HEADER.unpack_from(archive.read(name + ".delta")) for name in library.RU_FILES]
-            self.assertEqual(sum(row[-1] for row in headers), 18)
+            self.assertEqual(sum(row[-1] for row in headers), 15)
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
+            self.install_release_if_available(home, image)
             ciso = home / "disc.ciso"
             make_ciso(image, ciso)
             library.write_file(home / "mods/ru/cinema.bin", b"legacy movie overlay")

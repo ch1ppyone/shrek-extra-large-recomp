@@ -130,6 +130,37 @@ class LauncherTests(unittest.TestCase):
             w.action = ""
             w.close()
 
+    def test_book_prompts(self):
+        w = Launcher(self.root)
+        self.assertEqual(w.book_prompts.currentText(), "Auto")
+        self.assertEqual(w.book_prompts.accessibleName(), "Button prompts")
+        bindings = {"A": "Space", "B": "Backspace", "start": "Tab", "X": "1", "Y": "2", "Z": "3", "L": "4", "R": "5"}
+        for i, code in enumerate(("auto", "keyboard", "xbox", "playstation", "switch", "original")):
+            w.book_prompts.setCurrentIndex(i)
+            w.lang.setCurrentIndex(i % 2)
+            if code == "keyboard":
+                for target, key in bindings.items():
+                    w.keys[target].setCurrentText(key)
+            w.close()
+            w = Launcher(self.root)
+            self.assertEqual(w.book_prompts.currentData(), code)
+            with patch.object(w, "refresh_game", return_value=True), patch.object(w.proc, "start") as launch:
+                w.start("game")
+                self.assertEqual(w.proc.processEnvironment().value("GCN_BOOK_PROMPTS"), code)
+                if code == "keyboard":
+                    self.assertIn("--custom-keyboard", launch.call_args.args[1])
+                    controls = (w.card.parent.parent / "launcher-keys.txt").read_text().splitlines()
+                    for target, key in bindings.items():
+                        self.assertIn(f"{target} = key {key}", controls)
+                    w.reset_keys()
+            w.action = ""
+        self.assertEqual(w.book_prompts.currentText(), "GameCube (original)")
+        w.lang.setCurrentIndex(0)
+        self.assertEqual(w.book_prompts.currentText(), "GameCube (оригинал)")
+        self.assertEqual(w.book_prompts.accessibleName(), "Подсказки кнопок")
+        self.assertEqual(w.book_prompts.itemText(1), "Клавиатура")
+        w.close()
+
     def test_presentation_and_controller(self):
         w = Launcher(self.root)
         w.settings.setValue("widescreen", True)

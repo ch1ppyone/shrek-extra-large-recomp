@@ -5,6 +5,7 @@
 #include "gx/render_gl.h"
 #include "gx/gl.h"
 #include "hw/pad.h"
+#include "book-prompts.h"
 #include <EGL/egl.h>
 #include <android/log.h>
 #include <android/native_window_jni.h>
@@ -31,6 +32,18 @@ ANativeWindow* attached;
 bool paused, stopping;
 std::atomic<bool> suspended{true};
 PadState pad{true};
+book::Device prompts = book::Device::original;
+
+// MainActivity's one-based list. GamePad resolves Auto before sending the pad state.
+book::Device prompt_device(jint choice) {
+    switch (choice) {
+        case 3: return book::Device::xbox;
+        case 4: return book::Device::playstation;
+        case 5: return book::Device::switch_pad;
+        case 6: return book::Device::keyboard;
+        default: return book::Device::original;
+    }
+}
 
 void update_state() {
     suspended = paused || !window || stopping;
@@ -72,8 +85,9 @@ Java_dev_ch1ppy_extra_GameActivity_nativeStop(JNIEnv*, jclass) {
 
 extern "C" JNIEXPORT void JNICALL
 Java_dev_ch1ppy_extra_GameActivity_nativePad(JNIEnv*, jclass, jint buttons, jint x, jint y,
-                                           jint cx, jint cy, jint l, jint r) {
+                                           jint cx, jint cy, jint l, jint r, jint choice) {
     std::lock_guard lock(lifecycle);
+    prompts = prompt_device(choice);
     pad = {true, uint16_t(buttons), uint8_t(x), uint8_t(y), uint8_t(cx), uint8_t(cy),
            uint8_t(l), uint8_t(r)};
 }
@@ -156,6 +170,7 @@ const char* run(JNIEnv* env, jobject activity, const std::string& iso, const std
     Screen screen;
     if (!screen.init()) return "Unable to initialize OpenGL ES on this device.";
     bool started = false;
+    auto activePrompts = book::Device::original;
     const char* error = nullptr;
     for (;;) {
         std::unique_lock lock(lifecycle);
@@ -173,6 +188,7 @@ const char* run(JNIEnv* env, jobject activity, const std::string& iso, const std
             }
         }
         const PadState input = pad;
+        const auto inputPrompts = prompts;
         lock.unlock();
         if (!started) {
             if (gl_load_with(gl_proc) < GCN_GL_VERSION_MIN)
@@ -195,6 +211,12 @@ const char* run(JNIEnv* env, jobject activity, const std::string& iso, const std
         if (request == BootRequest::Exit) break;
         if (request == BootRequest::Failure) { error = "The game exited with an error."; break; }
         if (request == BootRequest::Stage) continue;
+        if (inputPrompts != activePrompts) {
+            activePrompts = inputPrompts;
+            if (inputPrompts == book::Device::keyboard)
+                book::set_input(inputPrompts, "X", "Z", "Return", "C", "S", "D", "Q", "W");
+            else book::set_input(inputPrompts);
+        }
         pad_set_state(0, input);
         gx::render_set_window_size(ANativeWindow_getWidth(attached), ANativeWindow_getHeight(attached));
         auto batch = gx::take_batch(4);

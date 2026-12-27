@@ -67,6 +67,8 @@ void input_map_event(const SDL_Event& e);
 // Whether the file names the joystick at this SDL device index (the default gamepad
 // mapping leaves such a device alone).
 bool input_map_binds_index(int device_index);
+// First keyboard binding for a PAD_* button, or an empty string if unassigned.
+const char* input_map_key(uint16_t button);
 // The file's bindings, merged into `p`.
 void input_map_apply(PadState& p);
 // Stops the wheel's force feedback (ffb.h), before the program exits.

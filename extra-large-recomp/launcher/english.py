@@ -31,6 +31,8 @@ TEXT = {
     "Текстуры HD 4×": "HD textures 4×", "Удалить": "Remove", "Импорт ZIP…": "Import ZIP…",
     "Пакет применяется при запуске. Для возврата к оригиналу снимите галочку.": "Changes apply on launch. Uncheck to use the original textures.",
     "Клавиатура": "Keyboard",
+    "Подсказки кнопок": "Button prompts",
+    "Авто": "Auto", "GameCube (оригинал)": "GameCube (original)",
     "Первый геймпад SDL подключается автоматически. Камера — правый стик.": "The first SDL gamepad connects automatically. Use the right stick for the camera.",
     "Вернуть стандартные клавиши": "Reset keys",
     "Карта памяти GameCube  ·  512 КиБ": "GameCube memory card  ·  512 KiB",

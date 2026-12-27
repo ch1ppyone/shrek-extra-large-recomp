@@ -23,6 +23,13 @@ enum class Target {
     Count
 };
 
+constexpr struct { Target t; uint16_t bit; } kButtons[] = {
+    {Target::A, PAD_A}, {Target::B, PAD_B}, {Target::X, PAD_X}, {Target::Y, PAD_Y},
+    {Target::Z, PAD_Z}, {Target::Start, PAD_START},
+    {Target::DUp, PAD_UP}, {Target::DDown, PAD_DOWN}, {Target::DLeft, PAD_LEFT}, {Target::DRight, PAD_RIGHT},
+    {Target::L, PAD_L}, {Target::R, PAD_R},
+};
+
 struct TargetName { const char* name; Target t; };
 const TargetName kTargets[] = {
     {"A", Target::A}, {"B", Target::B}, {"X", Target::X}, {"Y", Target::Y}, {"Z", Target::Z},
@@ -365,6 +372,15 @@ bool input_map_binds_index(int device_index) {
     return false;
 }
 
+const char* input_map_key(uint16_t button) {
+    for (const auto& k : kButtons) {
+        if (k.bit != button) continue;
+        for (const auto& b : g_bindings)
+            if (b.kind == Kind::Key && b.target == k.t) return SDL_GetScancodeName(b.key);
+    }
+    return "";
+}
+
 void input_map_event(const SDL_Event& e) {
     if (e.type == SDL_JOYDEVICEADDED) {
         SDL_Joystick* j = SDL_JoystickOpen(e.jdevice.which);
@@ -399,12 +415,6 @@ void input_map_apply(PadState& p) {
         else acc = std::max(acc, x);
         if (x > b.threshold) pressed[(int)b.target] = true;
     }
-    static const struct { Target t; uint16_t bit; } kButtons[] = {
-        {Target::A, PAD_A}, {Target::B, PAD_B}, {Target::X, PAD_X}, {Target::Y, PAD_Y},
-        {Target::Z, PAD_Z}, {Target::Start, PAD_START},
-        {Target::DUp, PAD_UP}, {Target::DDown, PAD_DOWN}, {Target::DLeft, PAD_LEFT}, {Target::DRight, PAD_RIGHT},
-        {Target::L, PAD_L}, {Target::R, PAD_R},
-    };
     for (const auto& k : kButtons)
         if (pressed[(int)k.t]) p.buttons |= k.bit;
     auto trig = [&](Target t, uint8_t& out) {

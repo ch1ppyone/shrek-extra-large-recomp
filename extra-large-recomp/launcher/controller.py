@@ -9,6 +9,8 @@ INPUTS = dict(zip(DEFAULT + ["back", "leftshoulder", "leftstick", "rightstick"],
                   "A X B Y Start RB ↑ ↓ ← → LT RT Back LB LS RS".split()))
 TARGETS = "A B X Y Start Z ↑ ↓ ← → L R".split()
 ZONES = (("deadzone", 4000), ("c_deadzone", 1000))
+BOOK_PROMPTS = {"auto": "Авто", "keyboard": "Клавиатура", "xbox": "Xbox",
+                "playstation": "PlayStation", "switch": "Nintendo Switch", "original": "GameCube (оригинал)"}
 
 
 def read(settings):
@@ -24,6 +26,8 @@ def read(settings):
 
 def configure(env, settings):
     buttons, zones = read(settings)
+    prompts = settings.value("bookPrompts", "auto")
+    env.insert("GCN_BOOK_PROMPTS", prompts if prompts in BOOK_PROMPTS else "auto")
     env.insert("GCN_PAD_BUTTONS", ",".join(buttons))
     for (key, _), value in zip(ZONES, zones):
         env.insert("GCN_PAD_"+key.upper(), str(value))

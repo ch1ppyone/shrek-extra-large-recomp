@@ -78,3 +78,12 @@
 # Format ID 31 directly in the same buffer, bypassing the 256-byte stack copy.
 8024806C { extern int shrek_ru_hud(uint8_t*,uint32_t,uint32_t,int32_t,int32_t); c->lr=0x80248070u; if (!shrek_ru_hud(GCN_MEM,LD32(c->r[13]-30840u),c->r[5],(int32_t)c->r[6],(int32_t)c->r[7])) fn_80031188(c); }
 80248070 { extern const uint8_t *shrek_keys(void); c->r[3] = shrek_keys() ? LD32(c->r[13]-30840u) : c->r[1]+8u; }
+
+# Keep prompt text in the language table's own allocation. Preserve the
+# original rows and look up only the controls used by this string ID.
+80085E18 { extern uint32_t shrek_prompt_size(uint32_t); c->r[3]=shrek_prompt_size(c->r[30]); }
+80085E40 { extern void shrek_prompt_load(uint32_t,uint32_t); ST8(c->r[11]+c->r[30],c->r[0]); shrek_prompt_load(c->r[11],c->r[30]); }
+800862BC { extern uint32_t shrek_prompt_text(uint8_t*,uint32_t,uint32_t,uint32_t); c->r[3]=shrek_prompt_text(GCN_MEM,LD32(c->r[3]+16u),c->r[4],LD32(c->r[11]+c->r[9])); }
+
+# The tutorial caches wrapped lines until either the ID or input device changes.
+80208B00 { extern int shrek_prompt_refresh(void); c->cr[0] = shrek_prompt_refresh() ? CMPS(1,0) : CMPS((int32_t)c->r[11],(int32_t)c->r[0]); }

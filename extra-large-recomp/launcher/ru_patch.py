@@ -14,6 +14,9 @@ import library
 
 PATCH_SHA256 = "42f9aba1fd6848bdfdf76a9a987b373f5605cff0df11c4a5478696f5f618fa7c"
 PAL_PATCH_SHA256 = "871f574712ab7d82c4edf277a75183cbbb1a084fe6d7b8425c85a419aa5b390d"
+# Local imports also accept the new book layout before the release catalog switches.
+LOCAL_PATCH_SHA256 = "d6504ba4d6c6bb285063bb5f4eaa9c96188f2557ec0d37efb473494c3e4b56cc"
+LOCAL_PAL_PATCH_SHA256 = "7698e30465fcb2d32fc01aff3a66fff7855ff8cf837b93faca4a9d931b2377a9"
 LIMIT = 8 << 20
 INVALID = "Выберите актуальный Shrek-RU-patch.zip без изменений."
 SOURCE = "Патч не соответствует данным диска. Проверьте регион и образ."
@@ -31,9 +34,9 @@ def _verified_bytes(archive):
         data = stream.read(LIMIT + 1)
     if len(data) <= LIMIT:
         digest = hashlib.sha256(data).hexdigest()
-        if digest == PATCH_SHA256:
+        if digest in (PATCH_SHA256, LOCAL_PATCH_SHA256):
             return library.USA, data
-        if digest == PAL_PATCH_SHA256:
+        if digest in (PAL_PATCH_SHA256, LOCAL_PAL_PATCH_SHA256):
             return library.PAL, data
     return None
 

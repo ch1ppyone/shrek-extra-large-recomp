@@ -29,7 +29,10 @@ final class RussianPack {
     private static final int[] PAL_SIZES = {
         12288, 2392064, 9052160, 4050944, 12374016, 12001280, 11186176, 10838016, 9281536, 11845632, 10203136, 10993664
     };
-    private static final String PAL_SHA256 = "7e11eab2012e98ef36f7cf2ccd830a1df8a261e3759ecb4e2c90ebce71d1ce33";
+    private static final String[] PAL_PACKS = {
+        "7e11eab2012e98ef36f7cf2ccd830a1df8a261e3759ecb4e2c90ebce71d1ce33",
+        "ac34c07f2a7ab185793b189c3ff92a81bf0bb76d0ebc8aab0eb56d19b63b3f79",
+    };
     // Same whole-package digest as the desktop installer, including historical subsets.
     private static final String[] PACKS = {
         "15c9849f0e68d337f1f1ba236e98e27f70121d8295f4d95099f8f929ded09432", // 2 files, 17
@@ -53,6 +56,7 @@ final class RussianPack {
         "cf804eb534740767ae1b867771c07946d67dce4be0e2ee4b1557d29371a2eb47", // 3 files, vector font
         "8026f9bc97eeea21a272a73e832b5aa373447faebf6863b08aac0f4e5bdcc6cf", // 12 files, vector font
         "1c6c9c328acd3450b4c22ba5f39dfded1c0a803ac9d4987a984bdc0ce70291f3", // 13 files, vector font
+        "f26f2bed031dc054f7c90de66bc18198f0b796b60f2d6aa5ca52ca96a83b1491", // 12 files, original logo and reflowed book
     };
 
     private static boolean validSize(int index, long bytes, boolean pal) {
@@ -132,7 +136,7 @@ final class RussianPack {
             }
         }
         String digest = DiscImage.hex(hash.digest());
-        if (!(pal ? PAL_SHA256.equals(digest) : Arrays.asList(PACKS).contains(digest))) throw new IOException(INVALID);
+        if (!Arrays.asList(pal ? PAL_PACKS : PACKS).contains(digest)) throw new IOException(INVALID);
     }
 
     private static void discard(File dir) {

@@ -129,6 +129,7 @@ public class MainActivity extends Activity {
         play = button(tr("Играть", "Play") + (pal ? tr(" · Европа", " · Europe") : tr(" · США", " · USA")), v -> {
             boolean textures = !pal && hd.isEnabled() && hd.isChecked();
             int choice = prefs.getInt(gameKey, 1);
+            int aspect = prefs.getInt("aspect", 1);
             busy = true;
             show("Запуск игры…");
             startActivityForResult(new Intent(this, pal ? GameActivityPal.class : GameActivity.class)
@@ -137,7 +138,9 @@ public class MainActivity extends Activity {
                     .putExtra("ru", installed && choice == languages.length)
                     .putExtra("english", english)
                     .putExtra("palLanguage", pal ? choice : 0)
-                    .putExtra("widescreen", prefs.getInt("aspect", 1) == 2)
+                    .putExtra("bookPrompts", prefs.getInt("bookPrompts", 1))
+                    .putExtra("widescreen", aspect == 2)
+                    .putExtra("sideControls", aspect == 3)
                     .putExtra("scale", prefs.getInt("scale", 1)), PLAY);
         });
         play.setBackgroundTintList(ColorStateList.valueOf(LIME));
@@ -146,8 +149,8 @@ public class MainActivity extends Activity {
                                    : tr("Импортировать перевод RU из ZIP", "Import partial Russian translation from ZIP"),
                 v -> choose(PICK_RU));
         downloadRu = downloadButton(PICK_RU, installed, translation);
-        text(tr("Касания или геймпад. Нажмите «Назад» для паузы и выхода.",
-                "Use touch or a gamepad. Press Back to pause or quit."), 14, 0xffa4b9ae);
+        text(tr("Касания, геймпад или клавиатура (X, Z, Enter). Нажмите «Назад» для паузы и выхода.",
+                "Use touch, a gamepad or a keyboard (X, Z, Enter). Press Back to pause or quit."), 14, 0xffa4b9ae);
         if (wide) {
             panel = new LinearLayout(this);
             panel.setOrientation(LinearLayout.VERTICAL);
@@ -157,7 +160,10 @@ public class MainActivity extends Activity {
         options(tr("Карта памяти", "Memory card"), "slot", tr("Слот 1","Slot 1"), tr("Слот 2","Slot 2"), tr("Слот 3","Slot 3"));
         cards = button(tr("Перенос карты и резервные копии", "Card transfer and backups"), v -> manageCards());
         options(tr("Масштаб рендера", "Render scale"), "scale", "1×", "2×", "3×");
-        options(tr("Формат экрана", "Aspect ratio"), "aspect", "4:3", "16:9");
+        options(tr("Формат экрана", "Aspect ratio"), "aspect", "4:3", "16:9",
+                tr("4:3 · кнопки по бокам", "4:3 · side controls"));
+        options(tr("Подсказки кнопок", "Button prompts"), "bookPrompts",
+                tr("Авто", "Auto"), "GameCube", "Xbox", "PlayStation", "Switch", tr("Клавиатура", "Keyboard"));
         if (pal) return;
         hd = new Switch(this);
         hd.setText(tr("Текстуры 4×", "4× textures"));
@@ -219,7 +225,7 @@ public class MainActivity extends Activity {
     private void options(String label, String key, String... values) {
         RadioGroup group = new RadioGroup(this);
         Configuration config = getResources().getConfiguration();
-        boolean stacked = values.length > 3 || config.screenWidthDp < 310 * config.fontScale;
+        boolean stacked = values.length > 3 || key.equals("aspect") || config.screenWidthDp < 310 * config.fontScale;
         group.setOrientation(stacked ? RadioGroup.VERTICAL : RadioGroup.HORIZONTAL);
         text(label, 14, LIME);
         SharedPreferences settings = key.equals("language") ? launcher : prefs;

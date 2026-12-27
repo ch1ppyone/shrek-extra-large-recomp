@@ -19,8 +19,10 @@ BUNDLED = os.name == "nt" and Path(sys.executable).parent == ROOT / "python"
 NO_CONSOLE = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 DEV_BUILD = ROOT / "workspace/builds/build" / ("windows-x64" if os.name == "nt" else "gcn-native-current")
 RU = ROOT / "mods/ru"
-RU_PACK_SHA256 = "8026f9bc97eeea21a272a73e832b5aa373447faebf6863b08aac0f4e5bdcc6cf"
-PAL_PACK_SHA256 = "7e11eab2012e98ef36f7cf2ccd830a1df8a261e3759ecb4e2c90ebce71d1ce33"
+RU_PACK_SHA256 = "f26f2bed031dc054f7c90de66bc18198f0b796b60f2d6aa5ca52ca96a83b1491"
+PAL_PACK_SHA256 = "ac34c07f2a7ab185793b189c3ff92a81bf0bb76d0ebc8aab0eb56d19b63b3f79"
+RELEASE_RU_PACK_SHA256 = "8026f9bc97eeea21a272a73e832b5aa373447faebf6863b08aac0f4e5bdcc6cf"
+RELEASE_PAL_PACK_SHA256 = "7e11eab2012e98ef36f7cf2ccd830a1df8a261e3759ecb4e2c90ebce71d1ce33"
 MOVIE_SHA256 = "1c6c9c328acd3450b4c22ba5f39dfded1c0a803ac9d4987a984bdc0ce70291f3"
 PRINTED_SHA256 = "d54c5d4ccf2f4b4d82556d1cd30117955628a2da42d1877cf4753b0559b808d7"
 SAVE_TEXT_SHA256 = "e4983346b5e7735a9d98930224ead2194eb52342885ba407c291acc2fdcb9830"
@@ -374,8 +376,8 @@ def install_ru(home, archive, disc_id=USA):
                     write_file(stage / item.filename, raw)
         except (zipfile.BadZipFile, zlib.error, NotImplementedError) as err:
             raise ValueError(invalid) from err
-        expected = (PAL_PACK_SHA256,) if disc_id == PAL else (
-            RU_PACK_SHA256, MOVIE_SHA256, PRINTED_SHA256, SAVE_TEXT_SHA256, CARD_SHA256,
+        expected = (PAL_PACK_SHA256, RELEASE_PAL_PACK_SHA256) if disc_id == PAL else (
+            RU_PACK_SHA256, RELEASE_RU_PACK_SHA256, MOVIE_SHA256, PRINTED_SHA256, SAVE_TEXT_SHA256, CARD_SHA256,
             BINDING_SHA256, RIM_SHA256, TURNS_SHA256, PREVIOUS_RU_SHA256)
         if digest.hexdigest() not in expected:
             raise ValueError(invalid)

@@ -21,6 +21,10 @@
 #endif
 #include <SDL.h>
 #include "controller_options.h"
+#ifdef GCN_BOOK_PROMPTS
+#include "book-prompts.h"
+#include <optional>
+#endif
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -149,7 +153,95 @@ bool audio_open();
 // Input: keyboard + first game controller -> GC pad 1, and controls.txt (input_map.h)
 // ---------------------------------------------------------------------------
 static SDL_GameController* g_ctrl;
+static ControllerOptions controller;
 static bool custom_keyboard = false;
+static constexpr struct { uint16_t bit; SDL_Scancode key; } desktop_keys[] = {
+    {PAD_START, SDL_SCANCODE_RETURN}, {PAD_A, SDL_SCANCODE_X}, {PAD_B, SDL_SCANCODE_Z},
+    {PAD_X, SDL_SCANCODE_C}, {PAD_Y, SDL_SCANCODE_S}, {PAD_Z, SDL_SCANCODE_D},
+    {PAD_L, SDL_SCANCODE_Q}, {PAD_R, SDL_SCANCODE_W},
+    {PAD_UP, SDL_SCANCODE_I}, {PAD_DOWN, SDL_SCANCODE_K},
+    {PAD_LEFT, SDL_SCANCODE_J}, {PAD_RIGHT, SDL_SCANCODE_L},
+};
+
+#ifdef GCN_BOOK_PROMPTS
+static book::Device prompt_device(SDL_GameController* pad) {
+    using book::Device;
+    const char* setting = std::getenv("GCN_BOOK_PROMPTS");
+    const std::string_view mode = setting ? setting : "auto";
+    if (mode == "keyboard") return Device::keyboard;
+    if (mode == "xbox") return Device::xbox;
+    if (mode == "playstation") return Device::playstation;
+    if (mode == "switch") return Device::switch_pad;
+    if (mode == "original") return Device::original;
+    if (!pad) return Device::keyboard;
+#if SDL_VERSION_ATLEAST(2, 0, 12)
+    switch (SDL_GameControllerGetType(pad)) {
+    case SDL_CONTROLLER_TYPE_PS3:
+    case SDL_CONTROLLER_TYPE_PS4:
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    case SDL_CONTROLLER_TYPE_PS5:
+#endif
+        return Device::playstation;
+    case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_PRO:
+#if SDL_VERSION_ATLEAST(2, 24, 0)
+    case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
+    case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT:
+    case SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_PAIR:
+#endif
+        return Device::switch_pad;
+    default: break;
+    }
+#endif
+    return Device::xbox;
+}
+
+static void book_source(SDL_GameController* pad) {
+    const auto device = prompt_device(pad);
+    static std::optional<book::Device> last;
+    if (last == device) return;
+    last = device;
+    const bool switch_positions = device == book::Device::switch_pad &&
+                                  !SDL_GetHintBoolean("SDL_GAMECONTROLLER_USE_BUTTON_LABELS", SDL_TRUE);
+    auto label = [=](uint16_t bit) -> const char* {
+        if (device != book::Device::keyboard) return controller.button_name(bit, switch_positions);
+        if (custom_keyboard) return input_map_key(bit);
+        for (const auto& k : desktop_keys)
+            if (k.bit == bit) return SDL_GetScancodeName(k.key);
+        return "";
+    };
+    book::set_input(device, label(PAD_A), label(PAD_B), label(PAD_START),
+                    label(PAD_X), label(PAD_Y), label(PAD_Z), label(PAD_L), label(PAD_R));
+}
+
+// A held or drifting stick must not keep stealing prompts back from the keyboard.
+static std::array<bool, SDL_CONTROLLER_AXIS_MAX> held_axes;
+static bool axis_press(const SDL_ControllerAxisEvent& e) {
+    if (e.axis >= held_axes.size()) return false;
+    const int zone = e.axis <= SDL_CONTROLLER_AXIS_LEFTY ? controller.deadzone :
+                     e.axis <= SDL_CONTROLLER_AXIS_RIGHTY ? controller.c_deadzone : 16383;
+    const int threshold = std::max(8192, zone);
+    const int magnitude = std::abs(int(e.value));
+    if (magnitude < threshold / 2) held_axes[e.axis] = false;
+    if (held_axes[e.axis] || magnitude <= threshold) return false;
+    held_axes[e.axis] = true;
+    return true;
+}
+#endif
+
+static bool active_controller(SDL_JoystickID which) {
+    return g_ctrl && SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(g_ctrl)) == which;
+}
+
+static void find_controller() {
+    // A device controls.txt binds is the file's alone.
+    for (int i = 0, n = SDL_NumJoysticks(); i < n && !g_ctrl; ++i)
+        if (SDL_IsGameController(i) && !input_map_binds_index(i))
+            g_ctrl = SDL_GameControllerOpen(i);
+#ifdef GCN_BOOK_PROMPTS
+    held_axes = {};
+    book_source(g_ctrl);
+#endif
+}
 
 // The keyboard, the first game controller and controls.txt, merged into `p`: buttons are
 // added, and a stick or trigger is taken over only while it is pushed, so that they can
@@ -157,18 +249,12 @@ static bool custom_keyboard = false;
 static void merge_desktop_pad(PadState& p) {
     static const uint8_t unpressed[SDL_NUM_SCANCODES] = {};
     const uint8_t* k = custom_keyboard ? unpressed : SDL_GetKeyboardState(nullptr);
-    if (k[SDL_SCANCODE_RETURN]) p.buttons |= PAD_START;
-    if (k[SDL_SCANCODE_X]) p.buttons |= PAD_A;
-    if (k[SDL_SCANCODE_Z]) p.buttons |= PAD_B;
-    if (k[SDL_SCANCODE_C]) p.buttons |= PAD_X;
-    if (k[SDL_SCANCODE_S]) p.buttons |= PAD_Y;
-    if (k[SDL_SCANCODE_D]) p.buttons |= PAD_Z;
-    if (k[SDL_SCANCODE_Q]) { p.buttons |= PAD_L; p.trig_l = 255; }
-    if (k[SDL_SCANCODE_W]) { p.buttons |= PAD_R; p.trig_r = 255; }
-    if (k[SDL_SCANCODE_I]) p.buttons |= PAD_UP;
-    if (k[SDL_SCANCODE_K]) p.buttons |= PAD_DOWN;
-    if (k[SDL_SCANCODE_J]) p.buttons |= PAD_LEFT;
-    if (k[SDL_SCANCODE_L]) p.buttons |= PAD_RIGHT;
+    for (const auto& key : desktop_keys) {
+        if (!k[key.key]) continue;
+        p.buttons |= key.bit;
+        if (key.bit == PAD_L) p.trig_l = 255;
+        if (key.bit == PAD_R) p.trig_r = 255;
+    }
     int sx = 0, sy = 0;
     if (k[SDL_SCANCODE_LEFT]) sx -= 100;
     if (k[SDL_SCANCODE_RIGHT]) sx += 100;
@@ -179,7 +265,6 @@ static void merge_desktop_pad(PadState& p) {
         p.stick_y = (uint8_t)(128 + sy);
     }
     if (g_ctrl) {
-        static const auto controller = ControllerOptions::load();
         controller.merge(p,
             [](SDL_GameControllerButton b) { return SDL_GameControllerGetButton(g_ctrl, b); },
             [](SDL_GameControllerAxis a) { return SDL_GameControllerGetAxis(g_ctrl, a); });
@@ -207,10 +292,19 @@ static bool pump_events() {
     while (SDL_PollEvent(&e)) {
         input_map_event(e);
         if (e.type == SDL_QUIT) running = false;
-        // A device controls.txt binds is the file's alone.
-        else if (e.type == SDL_CONTROLLERDEVICEADDED && !g_ctrl && !input_map_binds_index(e.cdevice.which))
-            g_ctrl = SDL_GameControllerOpen(e.cdevice.which);
+        else if (e.type == SDL_CONTROLLERDEVICEADDED && !g_ctrl) find_controller();
+        else if (e.type == SDL_CONTROLLERDEVICEREMOVED && active_controller(e.cdevice.which)) {
+            SDL_GameControllerClose(g_ctrl);
+            g_ctrl = nullptr;
+            find_controller();
+        }
         else if (e.type == SDL_KEYDOWN && e.key.keysym.scancode == SDL_SCANCODE_ESCAPE) running = false;
+#ifdef GCN_BOOK_PROMPTS
+        else if (e.type == SDL_KEYDOWN && !e.key.repeat) book_source(nullptr);
+        else if (e.type == SDL_CONTROLLERBUTTONDOWN && active_controller(e.cbutton.which)) book_source(g_ctrl);
+        else if (e.type == SDL_CONTROLLERAXISMOTION && active_controller(e.caxis.which) && axis_press(e.caxis))
+            book_source(g_ctrl);
+#endif
     }
     return running;
 }
@@ -345,6 +439,8 @@ int main(int argc, char** argv) {
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER | SDL_INIT_HAPTIC) != 0) fatal("SDL_Init: %s", SDL_GetError());
     if (!input_map_load(controls) || !plat_readable(controls)) custom_keyboard = false;
+    controller = ControllerOptions::load();
+    find_controller();
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
     const bool gl_debug = getenv("GCN_GL_DEBUG") != nullptr;
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG |

@@ -211,6 +211,7 @@ class Launcher(QWidget):
         graphics.addWidget(self.hd_note)
         graphics.addStretch()
 
+        control.setSpacing(8)
         control.addWidget(label("Клавиатура", "section"))
         self.keys = {}
         boxes = QHBoxLayout()
@@ -229,6 +230,11 @@ class Launcher(QWidget):
             form.addRow(name_label, combo)
             self.keys[name] = combo
         control.addLayout(boxes)
+        self.book_prompts = Choice()
+        for code, text in controller.BOOK_PROMPTS.items():
+            self.book_prompts.addItem(text, code)
+        self.book_prompts.setCurrentIndex(max(0, self.book_prompts.findData(value("bookPrompts", "auto"))))
+        control.addLayout(row(QLabel("Подсказки кнопок"), self.book_prompts))
         control.addWidget(label("Первый геймпад SDL подключается автоматически. Камера — правый стик."))
         control.addLayout(row(button("Вернуть стандартные клавиши", self.reset_keys),
                               button("Настроить геймпад…", lambda: controller.edit(self))))
@@ -286,7 +292,10 @@ class Launcher(QWidget):
             self.tabs.setTabText(i, self.t(title))
         for i in range(3):
             self.slot.setItemText(i, f"{self.t('Карта')} {i+1}")
+        for i, text in enumerate(controller.BOOK_PROMPTS.values()):
+            self.book_prompts.setItemText(i, self.t(text))
         for widget, title in ((self.slot, "Карта памяти"), (self.volume, "Громкость"),
+                              (self.book_prompts, "Подсказки кнопок"),
                               (self.game_lang, "Язык игры"), (self.scale, "Масштаб рендера"),
                               (self.aspect, "Формат"), (self.options["refresh"], "Интерполяция, FPS"),
                               (self.options["aa"], "Сглаживание"), (self.options["filter"], "Фильтр")):
@@ -532,6 +541,7 @@ class Launcher(QWidget):
         else:
             self.settings.setValue("GS9P6S/language", self.game_lang.currentData())
         for name, value in ((self.slot_key, self.slot.currentIndex()),
+                            ("bookPrompts", self.book_prompts.currentData()),
                             ("scale", self.scale.currentIndex()+1), ("fullscreen", self.full.isChecked()),
                             ("surround", self.surround.isChecked()), ("perPixel", self.pixel.isChecked()),
                             ("fast-load", self.fast.isChecked()), ("volume", self.volume.value())):

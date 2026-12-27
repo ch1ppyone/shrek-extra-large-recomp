@@ -26,11 +26,17 @@
 
 ### Windows 10 and 11 x64
 
-1. Download **Shrek-Extra-Large-Launcher-x64.exe** from the [Windows launcher prerelease](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/launcher-v0.2.0-alpha.1). Run it and leave **Open the launcher** checked.
+1. Download **Shrek-Extra-Large-Launcher-x64.exe** from the [Windows launcher prerelease](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/launcher-v0.2.0-alpha.2). Run it and leave **Open the launcher** checked.
 2. Drop your USA or European game image into the window. An ISO, CISO, RVZ, WIA or an unencrypted ZIP or 7z with one ISO or CISO works. Keep a directly selected ISO or CISO available for play.
 3. Wait for the first local build, then press **Play**. English is the default. The other disc works in the same launcher and gets its own saves.
 
 The installer includes the build tools and runs under your Windows account. You can install, build and play offline. The preview is unsigned. Compare the file's SHA-256 with the value on the release page before running it.
+
+### Android 9+ · ARM64
+
+1. Install **Shrek-Extra-Large-Android-arm64-debug.apk** from the [same prerelease](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/launcher-v0.2.0-alpha.2). This private test build includes native code for both regions and requires your own disc image.
+2. Tap **Choose ISO or CISO**, select the disc and press **Play**. You can import the other region later.
+3. For an unobstructed view, choose **Aspect ratio → 4:3 · side controls**. The game stays centred between two touch panels. On narrower screens it scales down to leave room for both hands.
 
 ### From source on desktop
 
@@ -41,7 +47,7 @@ The installer includes the build tools and runs under your Windows account. You 
 
 The [mod prerelease](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/mods-v0.1.0-alpha.1) offers optional language and graphics packs. The launcher selects the matching language patch. You can play offline once the game has been built.
 
-Updating an existing installation? Select **Game → Rebuild** once after updating the sources to make new graphics and audio options available. Your saves and installed mods stay in the same library.
+Updating an existing installation? Select **Game → Rebuild** once after updating the sources to enable the new button prompts. Your saves and installed mods stay in the same library.
 
 ## Supported platforms
 
@@ -50,7 +56,7 @@ Updating an existing installation? Select **Game → Rebuild** once after updati
 | macOS · Apple Silicon | Native desktop build and launcher tested | [macOS](docs/BUILD.md#macos) |
 | Windows · x64 | Per-user installer and offline build tested in Wine. Native Windows testing pending | [Windows](docs/BUILD.md#windows) |
 | Linux · x86-64 | Docker build verified, Steam Deck testing pending | [Linux and Steam Deck](docs/BUILD.md#linux-and-steam-deck) |
-| Android · ARM64 | One local APK, both discs boot on the Android 16 emulator. Physical device testing pending | [Android](docs/BUILD.md#android) |
+| Android · ARM64 | Dual-region APK. Side controls and keyboard switching tested on the Android 16 emulator with the USA disc. Physical device testing pending | [Android](docs/BUILD.md#android) |
 
 ## Launcher
 
@@ -94,6 +100,10 @@ The RU patch rebuilds localized archives from your own disc. It leaves the image
 ## Controls and saves
 
 Use the **Controls** tab to bind the keyboard, remap an SDL controller and set the dead zones of both sticks. The right stick controls the camera.
+
+**Button prompts → Auto** follows the last active device. Choose Keyboard, Xbox, PlayStation, Nintendo Switch or GameCube to keep one style. Menus and tutorials show button names. The mission book shows icons on its pages, including your desktop remaps. With the default keyboard layout, use **X** to select, **Z** to go back and **Enter** to close the book.
+
+On Android, using a physical controller or keyboard hides the touch controls. In side controls mode, tap either side panel to bring them back. Tapping the game image leaves the input device unchanged.
 
 | GameCube | Keyboard | SDL controller |
 | --- | --- | --- |

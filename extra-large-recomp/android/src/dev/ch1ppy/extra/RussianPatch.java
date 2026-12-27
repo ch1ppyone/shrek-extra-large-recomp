@@ -21,6 +21,8 @@ final class RussianPatch {
     static final long LIMIT = 8L << 20;
     static final String PATCH_SHA256 = "42f9aba1fd6848bdfdf76a9a987b373f5605cff0df11c4a5478696f5f618fa7c";
     static final String PAL_PATCH_SHA256 = "871f574712ab7d82c4edf277a75183cbbb1a084fe6d7b8425c85a419aa5b390d";
+    private static final String LOCAL_PATCH_SHA256 = "d6504ba4d6c6bb285063bb5f4eaa9c96188f2557ec0d37efb473494c3e4b56cc";
+    private static final String LOCAL_PAL_PATCH_SHA256 = "7698e30465fcb2d32fc01aff3a66fff7855ff8cf837b93faca4a9d931b2377a9";
     private static final String FST_SHA256 = "ef95d5e1b895c4d4805edd7ab9cc46af7d8cb2ed61d6627c5a2a7c707adb9499";
     private static final String PAL_FST_SHA256 = "da7fc45e53607a29474c3522b95214ee853feb05eac1ce4ed5f097eb558ead89";
     private static final String INVALID = "Выберите актуальный Shrek-RU-patch.zip без изменений.";
@@ -39,7 +41,9 @@ final class RussianPatch {
             in.readFully(bytes);
             if (in.read() != -1) return null;
         }
-        return (pal ? PAL_PATCH_SHA256 : PATCH_SHA256).equals(DiscImage.hex(hash(bytes))) ? bytes : null;
+        String digest = DiscImage.hex(hash(bytes));
+        if (digest.equals(pal ? PAL_PATCH_SHA256 : PATCH_SHA256)) return bytes;
+        return digest.equals(pal ? LOCAL_PAL_PATCH_SHA256 : LOCAL_PATCH_SHA256) ? bytes : null;
     }
 
     static boolean isPatch(File patch, boolean pal) throws IOException {

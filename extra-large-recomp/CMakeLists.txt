@@ -72,6 +72,12 @@ if(ANDROID)
     target_link_libraries(shrek PRIVATE gcn_core game_recomp EGL android log aaudio dl)
 endif()
 
+if(TARGET gcn_core)
+    target_sources(gcn_core PRIVATE src/book-prompts.cpp src/prompt-text.cpp)
+    target_include_directories(gcn_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_compile_definitions(gcn_core PUBLIC GCN_BOOK_PROMPTS)
+endif()
+
 # Translate the writing on the original movie pages. Speech never creates text.
 set(SHREK_INTRO_RU AUTO CACHE STRING "Russian book lettering (AUTO, ON or OFF)")
 set_property(CACHE SHREK_INTRO_RU PROPERTY STRINGS AUTO ON OFF)

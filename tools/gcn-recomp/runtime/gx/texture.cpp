@@ -5,6 +5,9 @@
 #include "gx.h"
 #include "render.h"
 #include "texture.h"
+#ifdef GCN_BOOK_PROMPTS
+#include "book-prompts.h"
+#endif
 #include <filesystem>
 #include <fstream>
 #include <unordered_map>
@@ -242,6 +245,10 @@ struct Variant {
     uint32_t id;  // The upload batch owns the pixels until the renderer consumes them.
 };
 struct CacheEntry {
+#ifdef GCN_BOOK_PROMPTS
+    const book::Page* page = nullptr;
+    book::Layout prompts = 0;
+#endif
     uint64_t hash;             // the texels
     uint32_t last_frame;
     uint32_t checked_frame;
@@ -481,10 +488,24 @@ TexLookup texture_lookup(const TexParams& p, std::vector<std::shared_ptr<TexData
         if (e.variants.empty() || hsh != e.hash) {
             drop_variants(e);
             e.hash = hsh;
+#ifdef GCN_BOOK_PROMPTS
+            // Fingerprint the printed footer, independent of the mission text above it.
+            if (p.fmt == TF_CMPR && p.width == 256 && p.height == 256 && p.levels)
+                e.page = book::identify(hash_bytes(src + 29 * 32 * 32, 28 * 32, 0));
+#endif
             if (indexed) scan_used_indices(src, total, p.fmt, e.used);
         }
     }
 
+#ifdef GCN_BOOK_PROMPTS
+    if (e.page) {
+        const auto prompts = book::layout();
+        if (e.prompts != prompts) {
+            drop_variants(e);
+            e.prompts = prompts;
+        }
+    }
+#endif
     // The palette, as far as these texels can see it.
     uint64_t pal_hash = 0;
     if (indexed) {
@@ -514,6 +535,9 @@ TexLookup texture_lookup(const TexParams& p, std::vector<std::shared_ptr<TexData
             h = h > 1 ? h / 2 : 1;
         }
     }
+#ifdef GCN_BOOK_PROMPTS
+    if (e.page && e.prompts) book::draw(*e.page, e.prompts, td->levels);
+#endif
     e.variants.push_back({pal_hash, td->id});
     new_textures.push_back(td);
     // GCN_TEXLOG=1 reports every texture decoded: where it came from, its shape, and how

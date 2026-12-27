@@ -24,6 +24,23 @@ struct ControllerOptions {
     };
     int deadzone = 4000, c_deadzone = 1000;
 
+    const char* button_name(uint16_t target, bool switch_positions = false) const {
+        for (size_t i = 0; i < targets.size(); ++i) {
+            if (targets[i] != target) continue;
+            const int src = buttons[i];
+            // SDL's optional positional mapping names the south button A even on Nintendo.
+            if (switch_positions) {
+                if (src == SDL_CONTROLLER_BUTTON_A) return "b";
+                if (src == SDL_CONTROLLER_BUTTON_B) return "a";
+                if (src == SDL_CONTROLLER_BUTTON_X) return "y";
+                if (src == SDL_CONTROLLER_BUTTON_Y) return "x";
+            }
+            return src == lt ? "lefttrigger" : src == rt ? "righttrigger" :
+                   SDL_GameControllerGetStringForButton(SDL_GameControllerButton(src));
+        }
+        return "";
+    }
+
     bool remap(std::string_view input) {
         auto candidate = buttons;
         for (size_t i = 0; i < candidate.size(); ++i) {

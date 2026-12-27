@@ -3,16 +3,21 @@ package dev.ch1ppy.extra;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.graphics.Insets;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
 import android.system.ErrnoException;
 import android.system.Os;
+import android.view.DisplayCutout;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import java.io.File;
@@ -23,7 +28,7 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
     private static native void nativeSurface(Surface surface);
     private static native void nativePause(boolean paused);
     private static native void nativeStop();
-    static native void nativePad(int buttons, int x, int y, int cx, int cy, int l, int r);
+    static native void nativePad(int buttons, int x, int y, int cx, int cy, int l, int r, int prompts);
 
     private GamePad pad;
     // Both the native state and the card lock live until this process exits.
@@ -51,12 +56,45 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
             return;
         }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(0xff000000);
+        boolean sideControls = getIntent().getBooleanExtra("sideControls", false);
         SurfaceView output = new SurfaceView(this);
         output.getHolder().addCallback(this);
-        root.addView(output);
-        pad = new GamePad(this, getIntent().getBooleanExtra("ru", false));
+        FrameLayout root = new FrameLayout(this) {
+            @Override protected void onMeasure(int widthSpec, int heightSpec) {
+                if (sideControls) {
+                    int w = MeasureSpec.getSize(widthSpec) - getPaddingLeft() - getPaddingRight();
+                    int h = MeasureSpec.getSize(heightSpec) - getPaddingTop() - getPaddingBottom();
+                    int k = PadLayout.gameScale(w, h);
+                    LayoutParams size = (LayoutParams) output.getLayoutParams();
+                    size.width = 4 * k;
+                    size.height = 3 * k;
+                }
+                super.onMeasure(widthSpec, heightSpec);
+            }
+        };
+        if (sideControls) root.setOnApplyWindowInsetsListener((v, insets) -> {
+            // Mirror each safe inset so an off-centre cutout never shifts the game.
+            int x, y;
+            if (Build.VERSION.SDK_INT >= 30) {
+                Insets safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                x = Math.max(safe.left, safe.right);
+                y = Math.max(safe.top, safe.bottom);
+            } else {
+                x = Math.max(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetRight());
+                y = Math.max(insets.getSystemWindowInsetTop(), insets.getSystemWindowInsetBottom());
+                DisplayCutout cutout = insets.getDisplayCutout();
+                if (cutout != null) {
+                    x = Math.max(x, Math.max(cutout.getSafeInsetLeft(), cutout.getSafeInsetRight()));
+                    y = Math.max(y, Math.max(cutout.getSafeInsetTop(), cutout.getSafeInsetBottom()));
+                }
+            }
+            v.setPadding(x, y, x, y);
+            return insets;
+        });
+        root.setBackgroundColor(0xff000000);
+        root.addView(output, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
+        pad = new GamePad(this, getIntent().getBooleanExtra("ru", false),
+                getIntent().getIntExtra("bookPrompts", 1), sideControls);
         pad.setContentDescription(english ? "GameCube controller" : "Геймпад GameCube");
         root.addView(pad);
         setContentView(root);

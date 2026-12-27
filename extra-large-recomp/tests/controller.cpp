@@ -3,6 +3,21 @@
 
 int main() {
     ControllerOptions defaults;
+    assert(std::string_view(defaults.button_name(PAD_A)) == "a");
+    assert(std::string_view(defaults.button_name(PAD_B)) == "x");
+    assert(std::string_view(defaults.button_name(PAD_START)) == "start");
+    assert(std::string_view(defaults.button_name(PAD_X)) == "b");
+    assert(std::string_view(defaults.button_name(PAD_Y)) == "y");
+    assert(std::string_view(defaults.button_name(PAD_Z)) == "rightshoulder");
+    assert(std::string_view(defaults.button_name(PAD_L)) == "lefttrigger");
+    assert(std::string_view(defaults.button_name(PAD_R)) == "righttrigger");
+    assert(std::string_view(defaults.button_name(PAD_A, true)) == "b");
+    assert(std::string_view(defaults.button_name(PAD_B, true)) == "y");
+    ControllerOptions prompts;
+    assert(prompts.remap("righttrigger,lefttrigger,b,y,back,rightshoulder,dpup,dpdown,dpleft,dpright,a,x"));
+    assert(std::string_view(prompts.button_name(PAD_A)) == "righttrigger");
+    assert(std::string_view(prompts.button_name(PAD_B)) == "lefttrigger");
+    assert(std::string_view(prompts.button_name(PAD_START)) == "back");
     auto layout = defaults.buttons;
     assert(defaults.remap("a,x,b,y,start,rightshoulder,dpup,dpdown,dpleft,dpright,lefttrigger,righttrigger"));
     assert(defaults.buttons == layout);

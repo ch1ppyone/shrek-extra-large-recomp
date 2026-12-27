@@ -30,7 +30,7 @@ brew install python cmake ninja pkg-config sdl2
 
 ### Windows
 
-For offline play on x64, use the [installer](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/launcher-v0.2.0-alpha.1) and skip the source requirements. Setup writes to `%LOCALAPPDATA%\Programs\ShrekXL` and creates desktop and Start menu shortcuts. It leaves the system PATH unchanged. The separate `%LOCALAPPDATA%\ShrekExtraLarge` library contains the local builds, imported images, settings and memory cards. Removing the launcher from Windows Settings preserves the library. Reinstall under the same account to use those saves again.
+For offline play on x64, use the [installer](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/launcher-v0.2.0-alpha.2) and skip the source requirements. Setup writes to `%LOCALAPPDATA%\Programs\ShrekXL` and creates desktop and Start menu shortcuts. It leaves the system PATH unchanged. The separate `%LOCALAPPDATA%\ShrekExtraLarge` library contains the local builds, imported images, settings and memory cards. Removing the launcher from Windows Settings preserves the library. Reinstall under the same account to use those saves again.
 
 For a **source build**, follow the steps below.
 
@@ -92,9 +92,13 @@ GCN_AUDIO_CHANNELS=6 ./shrek "/path/to/game.iso" --aa=msaa4 --lighting=pixel --r
 
 Choose one of `off`, `fxaa`, `msaa2`, `msaa4` or `msaa8` for `--aa`. Lighting accepts `vertex` (default) or `pixel`. Omit `--refresh` for original timing or choose an integer from 60 through 360. This sets an interpolation target and leaves the display mode alone. The six-channel SDL option derives 5.1 from stereo. Omit the environment variable for stereo.
 
+Set `GCN_BOOK_PROMPTS` to `auto`, `keyboard`, `xbox`, `playstation`, `switch` or `original` for direct desktop launches. The default is `auto`. Use `original` for GameCube prompts.
+
 ## Android
 
-Use an ARM64 Android 9+ device with OpenGL ES 3.0 or later. To build on macOS or Linux, install JDK 17, Android SDK Platform 36, Build Tools 36.0.0, NDK 28.2.13676358, CMake, Ninja, Python, zip and unzip. Set **ANDROID_HOME** and **JAVA_HOME** to their installation directories.
+Use an ARM64 Android 9+ device with OpenGL ES 3.0 or later. For the [private dual-region APK](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/launcher-v0.2.0-alpha.2), go straight to the disc import step below.
+
+To build on macOS or Linux, install JDK 17, Android SDK Platform 36, Build Tools 36.0.0, NDK 28.2.13676358, CMake, Ninja, Python, zip and unzip. Set **ANDROID_HOME** and **JAVA_HOME** to their installation directories.
 
 ```sh
 sh extra-large-recomp/scripts/build-android.sh "/path/to/USA.iso" "/path/to/Europe.ciso"
@@ -120,6 +124,8 @@ From the repository root, run these checks with PyQt6 available in your chosen P
 ```sh
 python3 -B -m unittest discover -s extra-large-recomp/tests -v
 sh extra-large-recomp/scripts/check-controller.sh
+sh extra-large-recomp/scripts/check-book-prompts.sh
+sh extra-large-recomp/scripts/check-prompt-text.sh
 sh extra-large-recomp/scripts/check-graphics.sh
 sh extra-large-recomp/scripts/check-msaa.sh
 sh extra-large-recomp/scripts/check-pixel-lighting.sh
