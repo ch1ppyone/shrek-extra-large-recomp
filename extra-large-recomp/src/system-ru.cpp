@@ -19,18 +19,37 @@ struct Message {
     std::u32string_view text;
 };
 
-constexpr std::array<Message, 7> messages{{
-    {0x31bf88, 86, "The Disc", U"КРЫШКА ПРИВОДА ОТКРЫТА. ЗАКРОЙТЕ ЕЁ, ЧТОБЫ ПРОДОЛЖИТЬ."},
-    {0x31c038, 46, "Please insert", U"ВСТАВЬТЕ ДИСК С ИГРОЙ ШРЕК\u00a0РАЗМЕР\u00a0XL."},
-    {0x31c0a8, 91, "This is not", U"ВСТАВЛЕН ДРУГОЙ ДИСК. ВСТАВЬТЕ ДИСК С ИГРОЙ ШРЕК\u00a0РАЗМЕР\u00a0XL."},
-    {0x31c154, 123, "An error", U"ПРОИЗОШЛА ОШИБКА. ВЫКЛЮЧИТЕ ПИТАНИЕ И СЛЕДУЙТЕ ИНСТРУКЦИЯМ В РУКОВОДСТВЕ К NINTENDO\u00a0GAMECUBE."},
-    {0x31c288, 109, "The Game", U"НЕ УДАЛОСЬ ПРОЧИТАТЬ ДИСК. ПОДРОБНОСТИ СМ. В РУКОВОДСТВЕ К NINTENDO\u00a0GAMECUBE."},
-    {0x329628, 12, "Select level", U"ВЫБОР УРОВНЯ"},
-    {0x329638, 11, "Start level", U"НАЧАТЬ"},
-}};
+constexpr auto messages = [] {
+    std::array<Message, 7> entries{{
+        {0x31bf88, 86, "The Disc", U"КРЫШКА ПРИВОДА ОТКРЫТА. ЗАКРОЙТЕ ЕЁ, ЧТОБЫ ПРОДОЛЖИТЬ."},
+        {0x31c038, 46, "Please insert", U"ВСТАВЬТЕ ДИСК С ИГРОЙ ШРЕК\u00a0РАЗМЕР\u00a0XL."},
+        {0x31c0a8, 91, "This is not", U"ВСТАВЛЕН ДРУГОЙ ДИСК. ВСТАВЬТЕ ДИСК С ИГРОЙ ШРЕК\u00a0РАЗМЕР\u00a0XL."},
+        {0x31c154, 123, "An error", U"ПРОИЗОШЛА ОШИБКА. ВЫКЛЮЧИТЕ ПИТАНИЕ И СЛЕДУЙТЕ ИНСТРУКЦИЯМ В РУКОВОДСТВЕ К NINTENDO\u00a0GAMECUBE."},
+        {0x31c288, 109, "The Game", U"НЕ УДАЛОСЬ ПРОЧИТАТЬ ДИСК. ПОДРОБНОСТИ СМ. В РУКОВОДСТВЕ К NINTENDO\u00a0GAMECUBE."},
+        {0x329628, 12, "Select level", U"ВЫБОР УРОВНЯ"},
+        {0x329638, 11, "Start level", U"НАЧАТЬ"},
+    }};
+    if constexpr (shrek_pal) {
+        // PAL uses a single English prompt for a missing and a wrong disc.
+        entries[0].offset = 0x317b6c;
+        entries[1].offset = 0x317c38;
+        entries[2] = entries[1];
+        entries[3].offset = 0x317d28;
+        entries[4].offset = 0x317fd0;
+        entries[5].offset = 0x3242a8;
+        entries[6].offset = 0x3242b8;
+    }
+    return entries;
+}();
 
-constexpr uint32_t base = 0x80000000, fst = 0x817fdbc0;
+constexpr uint32_t base = 0x80000000, fst = shrek_pal ? 0x817fd560 : 0x817fdbc0;
+constexpr uint32_t sda = shrek_pal ? 0x804806e0 : 0x80487b00;
+constexpr uint32_t activeMessage = shrek_pal ? 0x3c1c1c : 0x3c903c;
+#ifdef SHREK_PAL
+constexpr uint32_t dvdRefs[] = {0x39571c, 0x395780, 0x3957bc, 0x39580c, 0x395884};
+#else
 constexpr uint32_t dvdRefs[] = {0x39cbc0, 0x39cc24, 0x39cc60, 0x39ccb0, 0x39cd28};
+#endif
 constexpr uint32_t reserve = 1536; // Five 300-byte strings, NULs and 32-byte alignment.
 
 // One 5x7 bitmap per used slot. Latin lookalikes already have the same menu code.
@@ -113,7 +132,7 @@ void install(uint8_t* mem, const std::array<Message, 7>& entries) {
             }
         } else if (m.text.size() > m.length) {
             // Select level has three verified padding bytes before Start level.
-            if (m.offset != 0x329628 || m.text.size() > 15 || get32(start + 12)) return;
+            if (i != 5 || m.text.size() > 15 || get32(start + 12)) return;
         }
     }
     // OSInit reads ArenaHi at 8003B79C. boot.cpp resets it to the FST on each boot.
@@ -149,9 +168,9 @@ void shrek_test_system_ru(uint8_t* mem, const std::array<std::u32string_view, 7>
 bool shrek_system_font_ru(uint8_t* mem, uint32_t guestBuffer, uint32_t r13) {
     // fn_80028EE8 allocates 0x20120 bytes. Only replace the missing IPL font
     // for a translated DVD message, never for the separate license screen.
-    if (r13 != 0x80487b00 || guestBuffer < 0x80483000 || (guestBuffer & 31) ||
+    if (r13 != sda || guestBuffer < 0x80483000 || (guestBuffer & 31) ||
         guestBuffer > fst - reserve - 0x20120) return false;
-    const uint32_t active = get32(mem + 0x3c903c);
+    const uint32_t active = get32(mem + activeMessage);
     bool dvd = false;
     for (int i = 0; i < 5; ++i) {
         auto& m = messages[i];

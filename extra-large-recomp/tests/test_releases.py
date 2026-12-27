@@ -60,6 +60,25 @@ class ReleaseTests(unittest.TestCase):
             marker.write_bytes(b"previous")
             self.assertEqual(list(releases.pending(self.root)), [])
 
+    def test_pal_update_only_uses_its_own_patch(self):
+        pal = releases.library.PAL
+        root = self.root / pal
+        releases.library.write_file(root / "mods/ru/manifest.txt", releases.library.PAL_MANIFEST)
+        marker = releases.receipt(root, "ru")
+        marker.write_bytes(b"old")
+        self.assertEqual(list(releases.pending(self.root, pal)), ["ru"])
+        self.assertEqual(list(releases.pending(self.root)), [])
+        with patch.object(releases.library, "verify_image", return_value=pal), \
+                patch("releases.download", return_value=Path("patch")) as download, \
+                patch("ru_patch.install_ru_patch"):
+            releases.install(self.root, Path("game"), "ru")
+            self.assertEqual(download.call_args.args[0], "ru-pal")
+            self.assertEqual(list(releases.pending(self.root, pal)), [])
+            self.assertEqual(marker.read_text(), releases.ru_patch.PAL_PATCH_SHA256)
+            with self.assertRaises(ValueError):
+                releases.install(self.root, Path("game"), "hd")
+            download.assert_called_once()
+
     def test_private_repository_without_login_helper(self):
         with patch("shutil.which", return_value=None):
             with self.assertRaisesRegex(ValueError, "gh auth login"):

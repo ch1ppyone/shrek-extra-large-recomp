@@ -208,7 +208,7 @@ class LauncherTests(unittest.TestCase):
         us_exe.write_bytes(b"GS9E6S\0")
         lib.write_file(self.root / "hd/SHA256", b"hd")
         with patch.object(lib, "verify_image", side_effect=lambda p: lib.PAL if p == pal else lib.USA), \
-                patch.object(lib, "russian_mod", return_value=self.root / "mods/ru"), \
+                patch.object(lib, "russian_mod", side_effect=lambda home, disc: home / "mods/ru" if disc == lib.USA else None), \
                 patch.object(lib, "DEV_BUILD", dev), \
                 patch.dict(os.environ, GCN_MOD="ru", GCN_HD_DIR="hd", GCN_LANGUAGE="fr"), \
                 patch("launcher.QProcess.start") as launch:
@@ -231,15 +231,17 @@ class LauncherTests(unittest.TestCase):
             self.assertEqual(w.card, pal_home / "slot1/saves/memcard_a.raw")
             self.assertEqual(w.history.count(), 0)
             self.assertIn("GS9P6S", w.disc.text())
-            for button in (w.get_ru, w.load_ru, w.hd, w.load_hd, w.get_hd, w.remove, w.auto):
+            for button in (w.hd, w.load_hd, w.get_hd, w.remove):
                 self.assertFalse(button.isEnabled())
-            self.assertIn("US disc", w.language_note.text())
+            for button in (w.get_ru, w.load_ru, w.auto):
+                self.assertTrue(button.isEnabled())
+            self.assertIn(w.get_ru.text(), w.language_note.text())
             self.assertEqual(w.game_lang.findData("ru"), -1)
             self.assertEqual(w.game_lang.currentData(), "en")
             self.assertEqual([w.game_lang.itemData(i) for i in range(w.game_lang.count())], ["en","de","fr","es","it"])
             w.game_lang.setCurrentIndex(2)
             lib.write_file(pal_exe, us_exe.read_bytes())
-            for action in ("game", "get-ru", "get-hd", "update", "ru", "hd"):
+            for action in ("game", "get-hd", "hd"):
                 w.start(action)
             launch.assert_not_called()
             self.assertFalse(w.card.parent.parent.exists())
@@ -247,10 +249,9 @@ class LauncherTests(unittest.TestCase):
             w.slot.setCurrentIndex(2)
             w.settings.setValue("image", str(pal))
             w.close()
-            with patch("releases.pending") as pending, patch.object(lib, "russian_mod") as mod:
+            with patch("releases.pending") as pending:
                 w = Launcher(self.root)
                 pending.assert_not_called()
-                mod.assert_not_called()
             w.start("game")
             self.assertEqual(launch.call_args.args[0], str(pal_exe))
             self.assertEqual(w.proc.processEnvironment().value("GCN_LANGUAGE"), "fr")
@@ -270,6 +271,43 @@ class LauncherTests(unittest.TestCase):
             self.assertEqual(w.proc.processEnvironment().value("GCN_MOD"), str(self.root / "mods/ru"))
             self.assertEqual(w.proc.processEnvironment().value("GCN_HD_DIR"), str(self.root / "hd"))
             self.assertFalse(w.proc.processEnvironment().contains("GCN_LANGUAGE"))
+            w.action = ""
+            w.close()
+
+    def test_pal_sixth_language(self):
+        image = self.root / "pal.ciso"
+        image.touch()
+        pal = self.root / lib.PAL
+        lib.write_file(pal / lib.EXE, b"GS9P6S\0")
+        ru = pal / "mods/ru"
+        with patch.object(lib, "verify_image", return_value=lib.PAL), patch("launcher.QProcess.start"):
+            w = Launcher(self.root)
+            w.image = image
+            w.refresh_game()
+            self.assertEqual(w.game_lang.count(), 5)
+            for name in lib.RU_FILES:
+                lib.write_file(ru / name, b"placeholder")
+            lib.write_file(ru / "manifest.txt", lib.RU_MANIFEST)
+            w.refresh_ru()
+            self.assertEqual(w.game_lang.count(), 5)
+            lib.write_file(ru / "manifest.txt", lib.PAL_MANIFEST)
+            w.refresh_ru()
+            self.assertEqual(w.game_lang.count(), 6)
+            self.assertEqual(w.game_lang.itemText(5), "Русский")
+            self.assertEqual(w.game_lang.currentData(), "en")
+            w.settings.setValue("image", str(image))
+            w.game_lang.setCurrentIndex(5)
+            w.close()
+            w = Launcher(self.root)
+            self.assertEqual(w.game_lang.currentData(), "ru")
+            w.start("game")
+            self.assertEqual(w.proc.processEnvironment().value("GCN_MOD"), str(ru))
+            self.assertEqual(w.proc.processEnvironment().value("GCN_LANGUAGE"), "en")
+            w.action = ""
+            (ru / "menus.lmp").unlink()
+            w.start("game")
+            self.assertEqual((w.game_lang.count(), w.game_lang.currentData()), (5, "en"))
+            self.assertFalse(w.proc.processEnvironment().contains("GCN_MOD"))
             w.action = ""
             w.close()
 
@@ -338,7 +376,7 @@ class LauncherTests(unittest.TestCase):
         source = self.root / "translation.zip"
         digest = russian_zip(source)
         target = self.root / "mods/ru"
-        with patch.object(lib, "RU", self.root / "missing"), patch.object(lib, "RU_PACK_SHA256", digest):
+        with patch.object(lib, "RU", self.root / "missing"), patch.object(lib, "MOVIE_SHA256", digest):
             w = Launcher(self.root)
             self.assertEqual(w.game_lang.count(), 1)
             lib.install_ru(self.root, source)
@@ -371,6 +409,8 @@ class LauncherTests(unittest.TestCase):
                 (lib.RU / name).touch()
             self.assertEqual(lib.russian_mod(self.root), target)
             (target / "cinema.bin").unlink()
+            self.assertEqual(lib.russian_mod(self.root), target)
+            (target / "menus.lmp").unlink()
             self.assertEqual(lib.russian_mod(self.root), lib.RU)
 
     def test_russian_zip_rejected_or_interrupted(self):
@@ -383,7 +423,7 @@ class LauncherTests(unittest.TestCase):
             digest = russian_zip(source, extra)
             with self.assertRaises(ValueError):
                 lib.install_ru(self.root, source)
-            with patch.object(lib, "RU_PACK_SHA256", digest):
+            with patch.object(lib, "MOVIE_SHA256", digest):
                 if extra == "../escape":
                     with self.assertRaises(ValueError):
                         lib.install_ru(self.root, source)
@@ -453,6 +493,42 @@ class LauncherTests(unittest.TestCase):
                     with patch.object(lib, "verify_image", return_value=key):
                         lib.import_disc(self.root, source)
                     self.assertEqual(dest.read_bytes(), b"converted")
+
+    def test_archive_import_and_reopen(self):
+        self.root = self.root.resolve()
+        usa = self.root / "America.iso"
+        usa.touch()
+        pal = self.root / lib.PAL / "imports/GS9P6S.ciso"
+        lib.write_file(self.root / lib.EXE, b"GS9E6S\0")
+        lib.write_file(self.root / lib.PAL / lib.EXE, b"GS9P6S\0")
+        with patch.object(lib, "verify_image", side_effect=lambda p: lib.PAL if p == pal else lib.USA), \
+                patch("launcher.QProcess.start") as launch:
+            w = Launcher(self.root)
+            self.assertTrue(w.acceptDrops())
+            w.open_disc(usa)
+            original = w.card
+            for result, code in ((b"invalid archive", 1), (b"../outside.iso", 0), (b"GS9P6S.ciso\n", 0)):
+                w.open_disc(self.root / "game.7Z")
+                self.assertEqual(w.action, "archive")
+                self.assertEqual(launch.call_args.args[1][-3], "archive")
+                if result.startswith(b"GS9"):
+                    lib.write_file(pal, b"test")
+                with patch.object(w.proc, "readAllStandardOutput", return_value=result):
+                    w.finished(code)
+                if not pal.exists():
+                    self.assertEqual((w.image, w.card), (usa, original))
+            self.assertEqual(w.disc_id, lib.PAL)
+            self.assertTrue(w.play.isEnabled())
+            self.assertNotEqual(w.card, original)
+            w.close()
+            w = Launcher(self.root)
+            self.assertEqual(w.image, pal)
+            self.assertFalse(w.switch_disc.isHidden())
+            w.switch_disc.click()
+            self.assertEqual((w.image, w.card), (usa, original))
+            w.switch_disc.click()
+            self.assertEqual(w.image, pal)
+            w.close()
 
     def test_import_selects_only_matching_build(self):
         source = self.root / "Europe.rvz"

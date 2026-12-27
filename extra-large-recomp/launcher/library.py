@@ -17,7 +17,9 @@ ROOT = PORT.parent
 RUNTIME = ROOT / "tools/gcn-recomp"
 DEV_BUILD = ROOT / "workspace/builds/build" / ("windows-x64" if os.name == "nt" else "gcn-native-current")
 RU = ROOT / "mods/ru"
-RU_PACK_SHA256 = "1c6c9c328acd3450b4c22ba5f39dfded1c0a803ac9d4987a984bdc0ce70291f3"
+RU_PACK_SHA256 = "8026f9bc97eeea21a272a73e832b5aa373447faebf6863b08aac0f4e5bdcc6cf"
+PAL_PACK_SHA256 = "7e11eab2012e98ef36f7cf2ccd830a1df8a261e3759ecb4e2c90ebce71d1ce33"
+MOVIE_SHA256 = "1c6c9c328acd3450b4c22ba5f39dfded1c0a803ac9d4987a984bdc0ce70291f3"
 PRINTED_SHA256 = "d54c5d4ccf2f4b4d82556d1cd30117955628a2da42d1877cf4753b0559b808d7"
 SAVE_TEXT_SHA256 = "e4983346b5e7735a9d98930224ead2194eb52342885ba407c291acc2fdcb9830"
 CARD_SHA256 = "41e4652551fab25da44c920d9d207abd315de2f5a90124cb85d669dcdfea772b"
@@ -28,7 +30,7 @@ PREVIOUS_RU_SHA256 = "c467d80d4dbccc7a551ba3568de16177df1a756516b44e01e81dee558d
 RU_FILES = tuple(name + ".lmp" for name in (
     "english", "menus", "swamp", "common", "cathedral", "cindy", "dragonfest",
     "forest", "ipark", "motherg", "mountain", "sewers"))
-RU_ASSETS = sorted((*RU_FILES, "cinema.bin"))
+RU_ASSETS = sorted(RU_FILES)
 RU_MANIFEST = "".join(f"shrek/media/{name}\n" for name in RU_FILES).encode("ascii")
 EXE = "shrek.exe" if os.name == "nt" else "shrek"
 USA, PAL = "GS9E6S", "GS9P6S"
@@ -37,7 +39,10 @@ DISCS = {
     PAL: (3936640, "11735321a44712d68279ee004effc1ab125bf8e0"),
 }
 WRONG_DISC = "Нужен диск GameCube USA (GS9E6S) или PAL (GS9P6S)."
-PAL_MOD_NOTE = "Пять языков диска PAL. Русский перевод и HD-текстуры доступны только для USA."
+PAL_MANIFEST = "".join(
+    f"shrek/{'media' if name in ('english.lmp', 'menus.lmp') else 'media_eng'}/{name}\n"
+    for name in RU_FILES).encode("ascii")
+HD_USA = "Пакет HD-текстур предназначен только для диска USA."
 DISC_SIZE = 1459978240
 IMPORTED_ISO = USA + ".iso"
 KEY = re.compile(r"[0-9a-f]{16}-(?:[0-689]|10|14)-([1-9][0-9]{0,3})x([1-9][0-9]{0,3})-(?:[1-9]|1[01])\.png")
@@ -259,8 +264,8 @@ def restore(source, card):
     write_file(card, data)
 
 
-def russian_mod(home):
-    installed = home / "mods/ru"
+def russian_mod(home, disc_id=USA):
+    installed = region_home(home, disc_id) / "mods/ru"
     # A terminated installer may have moved the previous pack before publication.
     if not installed.exists() and not installed.parent.is_symlink() and installed.resolve() != RU.resolve():
         for old in installed.parent.glob(".ru-rollback-*/previous"):
@@ -270,8 +275,10 @@ def russian_mod(home):
                     old.parent.rmdir()
                 break
     if all((installed / f).is_file() for f in (*RU_ASSETS, "manifest.txt")):
-        return installed
-    if all((RU / f).is_file() for f in ("manifest.txt", "english.lmp", "menus.lmp")):
+        manifest = PAL_MANIFEST if disc_id == PAL else RU_MANIFEST
+        if (installed / "manifest.txt").read_bytes() == manifest:
+            return installed
+    if disc_id == USA and all((RU / f).is_file() for f in ("manifest.txt", "english.lmp", "menus.lmp")):
         return RU
     return None
 
@@ -296,20 +303,20 @@ def _publish_pack(stage, target):
             backup.rmdir()
 
 
-def install_ru(home, archive):
-    target = home / "mods/ru"
+def install_ru(home, archive, disc_id=USA):
+    target = region_home(home, disc_id) / "mods/ru"
     if (target.parent.is_symlink() or target.is_symlink() or target.resolve() == RU.resolve()
             or archive.resolve().is_relative_to(target.resolve())):
         raise ValueError("Выберите отдельную библиотеку и ZIP вне папки перевода.")
     if target.exists():
-        allowed = {*RU_ASSETS, "manifest.txt"}
+        allowed = {*RU_ASSETS, "cinema.bin", "manifest.txt"}
         if (not target.is_dir() or any(p.name not in allowed or p.is_symlink() or not p.is_file()
                                        for p in target.iterdir())):
             raise ValueError("В папке перевода есть посторонние файлы.")
     invalid = "Выберите актуальный Shrek-RU-local.zip без изменений."
     if archive.stat().st_size > 128 << 20:
         raise ValueError(invalid)
-    target.parent.mkdir(exist_ok=True)
+    target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=target.parent) as scratch:
         stage = Path(scratch) / "ru"
         stage.mkdir()
@@ -318,7 +325,9 @@ def install_ru(home, archive):
         try:
             with zipfile.ZipFile(archive) as pack:
                 files = sorted(pack.infolist(), key=lambda f: f.orig_filename)
-                if [f.orig_filename for f in files] != RU_ASSETS:
+                names = [f.orig_filename for f in files]
+                # Older, manually installed US packs can include the movie overlay.
+                if names != RU_ASSETS and (disc_id != USA or names != sorted((*RU_ASSETS, "cinema.bin"))):
                     raise ValueError(invalid)
                 for item in files:
                     if item.flag_bits & 1 or item.file_size > 16 << 20:
@@ -329,10 +338,12 @@ def install_ru(home, archive):
                     write_file(stage / item.filename, raw)
         except (zipfile.BadZipFile, zlib.error, NotImplementedError) as err:
             raise ValueError(invalid) from err
-        if digest.hexdigest() not in (RU_PACK_SHA256, PRINTED_SHA256, SAVE_TEXT_SHA256, CARD_SHA256, BINDING_SHA256, RIM_SHA256, TURNS_SHA256, PREVIOUS_RU_SHA256):
+        expected = (PAL_PACK_SHA256,) if disc_id == PAL else (
+            RU_PACK_SHA256, MOVIE_SHA256, PRINTED_SHA256, SAVE_TEXT_SHA256, CARD_SHA256,
+            BINDING_SHA256, RIM_SHA256, TURNS_SHA256, PREVIOUS_RU_SHA256)
+        if digest.hexdigest() not in expected:
             raise ValueError(invalid)
-        # cinema.bin is opened directly by the renderer, outside the disc FST.
-        write_file(stage / "manifest.txt", RU_MANIFEST)
+        write_file(stage / "manifest.txt", PAL_MANIFEST if disc_id == PAL else RU_MANIFEST)
         _publish_pack(stage, target)
     return digest.hexdigest()
 
@@ -378,10 +389,15 @@ if __name__ == "__main__":
         # A selected disc may have been replaced since the launcher opened.
         if action in ("get-ru", "get-hd", "update", "ru", "hd"):
             disc = Path(extra[0] if extra else "") if action in ("ru", "hd") else Path(path)
-            if disc.is_file() and verify_image(disc) == PAL:
-                raise ValueError(PAL_MOD_NOTE)
+            disc_id = verify_image(disc) if disc.is_file() else USA
+            if action in ("hd", "get-hd") and disc_id == PAL:
+                raise ValueError(HD_USA)
         if action == "build":
             prepare(Path(root), Path(path))
+        elif action == "archive":
+            import disc_archive
+            _, imported = disc_archive.import_archive(Path(root), Path(path))
+            print(imported.name)
         elif action == "disc":
             import_disc(Path(root), Path(path), *extra)
         elif action == "hd":
@@ -390,12 +406,12 @@ if __name__ == "__main__":
             if ru_patch.is_patch(Path(path)):
                 digest = ru_patch.install_ru_patch(Path(root), Path(extra[0] if extra else ""), Path(path))
             else:
-                digest = install_ru(Path(root), Path(path))
-            releases.receipt(Path(root), "ru").unlink(missing_ok=True)
+                digest = install_ru(Path(root), Path(path), disc_id)
+            releases.receipt(region_home(Path(root), disc_id), "ru").unlink(missing_ok=True)
             print("SHA-256", digest)
         elif action in ("get-ru", "get-hd", "update"):
             home = Path(root)
-            kinds = releases.pending(home) if action == "update" else [action[4:]]
+            kinds = releases.pending(home, disc_id) if action == "update" else [action[4:]]
             for kind in kinds:
                 releases.install(home, Path(path), kind)
         else:

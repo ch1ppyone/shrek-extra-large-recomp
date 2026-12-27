@@ -26,10 +26,10 @@
 
 1. Download the [source ZIP](https://github.com/ch1ppyone/shrek-extra-large-recomp/archive/refs/heads/main.zip) or clone this repository. Extract the entire folder to a writable location.
 2. Install the [build requirements for your system](docs/BUILD.md). Open **Start.command** on macOS, **Start.cmd** on Windows or run **sh Start.sh** on Linux.
-3. In **Game**, choose **Browse** and select your ISO or CISO. The launcher checks the disc ID and executable, then builds the game automatically on first use. Follow progress under **Log**.
-4. Choose a memory card and press **Play**. English is the default for both the launcher and the game. Change them independently.
+3. Drop your ISO or CISO onto the launcher, or select **Browse**. A ZIP or 7z containing one disc also works on [supported systems](docs/BUILD.md#disc-formats). The launcher identifies the disc, checks its executable and builds the game on first use.
+4. Press **Play**. The first memory card is ready to use. English is the default for both the launcher and the game. Change them independently.
 
-The [mod prerelease](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/mods-v0.1.0-alpha.1) contains two optional ZIPs. You can play offline once the game has been built.
+The [mod prerelease](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/mods-v0.1.0-alpha.1) offers optional language and graphics packs. The launcher selects the matching language patch. You can play offline once the game has been built.
 
 Updating an existing installation? Select **Game → Rebuild** once after updating the sources to make new graphics and audio options available. Your saves and installed mods stay in the same library.
 
@@ -40,17 +40,17 @@ Updating an existing installation? Select **Game → Rebuild** once after updati
 | macOS · Apple Silicon | Native desktop build and launcher tested | [macOS](docs/BUILD.md#macos) |
 | Windows · x64 | Cross-compiled from macOS, native Windows testing pending | [Windows](docs/BUILD.md#windows) |
 | Linux · x86-64 | Docker build verified, Steam Deck testing pending | [Linux and Steam Deck](docs/BUILD.md#linux-and-steam-deck) |
-| Android · ARM64 | Local debug APK, 4:3 and 16:9, device testing pending | [Android](docs/BUILD.md#android) |
+| Android · ARM64 | One local APK, both discs boot on the Android 16 emulator. Physical device testing pending | [Android](docs/BUILD.md#android) |
 
 ## Launcher
 
-| First launch | Graphics | Controls |
+| Game and disc switching | Graphics | Controls |
 | --- | --- | --- |
 | [![Game tab](docs/images/launcher.png)](docs/images/launcher.png) | [![Graphics tab](docs/images/graphics.png)](docs/images/graphics.png) | [![Controller settings](docs/images/controls.png)](docs/images/controls.png) |
 
 Use the language selector under the artwork to switch the launcher between English and Russian. **Game language** controls the game separately. The European disc includes English, German, French, Spanish and Italian. English is the default.
 
-Each disc uses its own executable, memory cards and backups. Select a different image in **Game** to switch regions. The launcher keeps existing USA saves in place.
+Open either disc in the same launcher. Once you have opened both, use **Switch to USA** or **Switch to Europe** to return to the other disc. Each keeps its own language, cards and backups. Existing USA saves stay in place. On Android, the [combined APK](docs/BUILD.md#android) accepts ISO and CISO directly.
 
 Start with **4:3** for the original framing. On desktop, **16:9**, **16:10** and **21:9** show more of the 3D world. Menus and movies keep their original proportions. Render scale, anti-aliasing and texture filtering work independently of the HD pack.
 
@@ -66,16 +66,18 @@ Start with **4:3** for the original framing. On desktop, **16:9**, **16:10** and
 
 ## Optional mods
 
-The current Russian translation and HD pack require the USA disc. Both use the layout of its game archives. The European build uses the original language files on your disc.
+Choose **Get RU from GitHub** once per disc. The launcher picks the patch by disc ID. For an offline install, use **Shrek-RU-patch.zip** for USA or **Shrek-RU-PAL-patch.zip** for Europe. HD textures currently require the USA disc.
+
+On the European build, choose **Русский** in the launcher to add a sixth entry to the game's language screen. Confirm it for Russian text with English voices. Choosing one of the five original languages reloads the original menu font and the selected disc files. If you built the game before this update, choose **Rebuild** once.
 
 | Mod | What changes | Install |
 | --- | --- | --- |
-| Russian text · 5 MB | Menus, mission books, lettering on movie pages and more. Original voices stay intact. Translation coverage is still being checked. | **Game → Get RU from GitHub**, then choose **Русский** |
+| Russian text · 5 MB | Menus, the mission book, signs and system messages. The opening and ending books keep their original movie pages and voices. Translation coverage is still being checked. | **Game → Get RU from GitHub**, then choose **Русский** |
 | HD 4× · 215 MB | 526 texture replacements for the world, map, interface and effects, including separate opacity masks | **Graphics → Get HD from GitHub**, then enable **HD textures 4×** |
 
 For the private preview, desktop downloads use GitHub CLI. Run `gh auth login` with an account that has read access. Enable **Update GitHub mods when the launcher starts** to install newer verified packs when a launcher update changes the pinned version. Local ZIP imports stay under your control.
 
-On Android, the download dialog accepts a read-only token for this repository. It is not saved. To avoid entering a token, download the two [release files](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/mods-v0.1.0-alpha.1) yourself and use the ZIP import buttons.
+On Android, the download dialog accepts a read-only token for this repository. It is not saved. To avoid entering a token, download the matching [release files](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/mods-v0.1.0-alpha.1) yourself and use the ZIP import buttons.
 
 The RU patch rebuilds localized archives from your own disc. It leaves the image untouched and requires no system fonts. Only writing that appears in the original game is translated. Dialogue alone never triggers an extra subtitle.
 

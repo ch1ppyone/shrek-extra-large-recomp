@@ -47,8 +47,8 @@ public class CheckRussianPack {
     }
 
     private static void check(File dir, File source, int count) throws IOException {
-        assert RussianPack.installed(dir);
-        RussianPack.verify(dir);
+        assert RussianPack.installed(dir, false);
+        RussianPack.verify(dir, false);
         assert dir.list().length == count + 1;
         assert manifest(dir).equals(manifest(source).subList(0, Math.min(count, 12)));
         assert new File(dir, "cinema.bin").isFile() == (count == 13);
@@ -57,7 +57,7 @@ public class CheckRussianPack {
 
     private static void reject(File dir, File archive, File unchanged, int count) throws IOException {
         try {
-            RussianPack.install(dir, archive);
+            RussianPack.install(dir, archive, false);
             throw new AssertionError("Unexpected install");
         } catch (IOException expected) {}
         check(dir, unchanged, count);
@@ -65,7 +65,7 @@ public class CheckRussianPack {
 
     private static void rejectLaunch(File dir) throws IOException {
         try {
-            RussianPack.verify(dir);
+            RussianPack.verify(dir, false);
             throw new AssertionError("Unexpected verification");
         } catch (IOException expected) {}
     }
@@ -97,7 +97,7 @@ public class CheckRussianPack {
         File dir = new File(work, "ru"), archive = new File(work, "pack.zip");
         File previous = new File(work, "ru.old");
         byte[] text = read(source, "english.lmp");
-        assert !RussianPack.installed(dir);
+        assert !RussianPack.installed(dir, false);
         pack(archive, source, 3);
         if (args.length >= 3) {
             File legacy = new File(args[2]);
@@ -112,17 +112,17 @@ public class CheckRussianPack {
             reject(dir, archive, legacy, 2);
             Files.delete(blocker.toPath());
             Files.delete(previous.toPath());
-            RussianPack.install(dir, archive);
+            RussianPack.install(dir, archive, false);
             check(dir, source, 3);
             pack(archive, source, 3, "english.lmp", read(legacy, "english.lmp"));
             reject(dir, archive, source, 3);
             pack(archive, legacy, 2);
-            RussianPack.install(dir, archive);
+            RussianPack.install(dir, archive, false);
             check(dir, legacy, 2);
             pack(archive, source, 3);
             System.out.println("PASS existing installation, failed update, upgrade and downgrade 2/3");
         }
-        RussianPack.install(dir, archive);
+        RussianPack.install(dir, archive, false);
         check(dir, source, 3);
         pack(archive, source, 3, "../english.lmp", text);
         reject(dir, archive, source, 3);
@@ -143,14 +143,14 @@ public class CheckRussianPack {
             reject(dir, archive, source, 3);
             pack(archive, source, 12);
             assert archive.length() < RussianPack.LIMIT;
-            RussianPack.install(dir, archive);
+            RussianPack.install(dir, archive, false);
             check(dir, source, 12);
             pack(archive, source, 3);
-            RussianPack.install(dir, archive);
+            RussianPack.install(dir, archive, false);
             check(dir, source, 3);
             assert !new File(dir, "common.lmp").exists();
             pack(archive, source, 12);
-            RussianPack.install(dir, archive);
+            RussianPack.install(dir, archive, false);
             check(dir, source, 12);
             System.out.println("PASS full book install, missing chapter, upgrade and downgrade 3/12");
             if (new File(source, "cinema.bin").isFile()) {
@@ -160,14 +160,14 @@ public class CheckRussianPack {
                 for (int version : new int[]{13, 12, 13}) {
                     pack(archive, source, version);
                     assert archive.length() < RussianPack.LIMIT;
-                    RussianPack.install(dir, archive);
+                    RussianPack.install(dir, archive, false);
                     check(dir, source, version);
                 }
                 count = 13;
                 for (int version = 3; version < args.length; version++) {
                     File old = new File(args[version]);
                     pack(archive, old, 13);
-                    RussianPack.install(dir, archive);
+                    RussianPack.install(dir, archive, false);
                     check(dir, old, count);
                     // The preceding pack has the same strings and different book masks.
                     // Mix in the two-file edition's strings, which never shipped with a full book.
@@ -178,7 +178,7 @@ public class CheckRussianPack {
                     pack(archive, old, count, "english.lmp", incompatible);
                     reject(dir, archive, old, count);
                     pack(archive, source, count);
-                    RussianPack.install(dir, archive);
+                    RussianPack.install(dir, archive, false);
                     check(dir, source, count);
                     assert Arrays.equals(read(dir, "cinema.bin"), read(source, "cinema.bin"));
                     System.out.println("PASS previous 13-file pack, mixed edition rejected, new pack restored");

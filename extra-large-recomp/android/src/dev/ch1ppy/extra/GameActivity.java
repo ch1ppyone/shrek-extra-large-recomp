@@ -26,7 +26,10 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
     static native void nativePad(int buttons, int x, int y, int cx, int cy, int l, int r);
 
     private GamePad pad;
-    // Keep the card locked until :game exits, including any last EXI write after nativeRun returns.
+    // Both the native state and the card lock live until this process exits.
+    private static boolean claimed;
+    private boolean owner;
+    private final boolean pal = this instanceof GameActivityPal;
     private SaveCard save;
     private boolean started, running, resumed, stopping, english;
     private AlertDialog menu;
@@ -34,10 +37,17 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         english = getIntent().getBooleanExtra("english", true);
+        if (claimed) {
+            setResult(RESULT_CANCELED, new Intent().putExtra("error", "Дождитесь завершения предыдущей игры."));
+            finish();
+            return;
+        }
+        claimed = owner = true;
+        String library = pal ? "shrek_pal" : "shrek";
         try {
-            System.loadLibrary("shrek");
+            System.loadLibrary(library);
         } catch (UnsatisfiedLinkError e) {
-            done("Не удалось загрузить libshrek.so. " + e.getMessage());
+            done("Не удалось загрузить lib" + library + ".so. " + e.getMessage());
             return;
         }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -60,14 +70,21 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
         int slot = getIntent().getIntExtra("slot", 1);
         int scale = getIntent().getIntExtra("scale", 1);
         boolean widescreen = getIntent().getBooleanExtra("widescreen", false);
-        File disc = new File(getFilesDir(), "game.iso");
-        String textures = getIntent().getBooleanExtra("hd", false) ? new File(getFilesDir(), "hd").getPath() : "";
+        File home = DiscLibrary.home(getFilesDir(), pal);
+        File disc = new File(home, "game.iso");
+        String textures = !pal && getIntent().getBooleanExtra("hd", false) ? new File(home, "hd").getPath() : "";
         boolean russian = getIntent().getBooleanExtra("ru", false);
         new Thread(() -> {
+            try {
+                DiscImage.verify(disc, pal);
+            } catch (IOException e) {
+                runOnUiThread(() -> done("Не удалось открыть диск. " + e.getMessage()));
+                return;
+            }
             if (russian) {
-                File dir = new File(getFilesDir(), "ru");
+                File dir = new File(home, "ru");
                 try {
-                    RussianPack.verify(dir);
+                    RussianPack.verify(dir, pal);
                     Os.setenv("GCN_MOD", dir.getAbsolutePath(), true);
                 } catch (IOException | ErrnoException e) {
                     runOnUiThread(() -> done("Не удалось включить перевод. " + e.getMessage()));
@@ -75,11 +92,9 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
                 }
             }
             try {
-                int language = getIntent().getIntExtra("palLanguage", 0);
-                String[] languages = {"en", "de", "fr", "es", "it"};
-                if (language > 0 && language <= languages.length)
-                    Os.setenv("GCN_LANGUAGE", languages[language - 1], true);
-                save = new SaveCard(getFilesDir(), slot);
+                if (!russian) Os.unsetenv("GCN_MOD");
+                if (pal) Os.setenv("GCN_LANGUAGE", UiText.palLanguage(getIntent().getIntExtra("palLanguage", 1)), true);
+                save = new SaveCard(getFilesDir(), home, slot);
                 save.backup();
                 String error = nativeRun(disc.getPath(), save.card.getParent(), scale, textures, widescreen);
                 runOnUiThread(() -> done(error));
@@ -98,7 +113,7 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
     @Override public void surfaceDestroyed(SurfaceHolder holder) { nativeSurface(null); }
 
     // Called by nativeRun on the game thread.
-    private void bookChanged(boolean active) {
+    final void bookChanged(boolean active) {
         runOnUiThread(() -> {
             if (running && !stopping) pad.setBookActive(active);
         });
@@ -171,7 +186,6 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
         stopGame();
         if (menu != null) menu.dismiss();
         super.onDestroy();
-        // Runtime globals belong to one play session. Only this activity runs in :game.
-        if (!running) Process.killProcess(Process.myPid());
+        if (owner && !running) Process.killProcess(Process.myPid());
     }
 }

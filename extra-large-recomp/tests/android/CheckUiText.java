@@ -7,6 +7,19 @@ package dev.ch1ppy.extra;
 
 public class CheckUiText {
     public static void main(String[] args) {
+        for (boolean pal : new boolean[]{false, true}) {
+            String[] original = UiText.gameLanguages(pal, false), installed = UiText.gameLanguages(pal, true);
+            assert original.length == (pal ? 5 : 1) && installed.length == original.length + 1;
+            assert installed[original.length].equals("Русский");
+            String[] languages = {"en", "de", "fr", "es", "it", "en"};
+            for (int i = 0; i < original.length; i++) assert original[i].equals(installed[i]);
+            if (pal) for (int i = 0; i < languages.length; i++) assert UiText.palLanguage(i + 1).equals(languages[i]);
+        }
+        assert UiText.message("Данные диска не совпадают с GS9P6S.", true).equals("Disc data does not match GS9P6S.");
+        assert UiText.message("В этом APK есть только США. Установите сборку с поддержкой Европы (GS9P6S).", true)
+                .equals("This APK supports USA only. Install a build with European (GS9P6S) support.");
+        assert UiText.message("В этом APK есть только Европа. Установите сборку с поддержкой США (GS9E6S).", true)
+                .equals("This APK supports Europe only. Install a build with USA (GS9E6S) support.");
         String error = "Не удалось открыть диск. Повреждена таблица CISO. Прежний образ сохранён.";
         assert UiText.message(error, false).equals(error);
         assert UiText.message(error, true).equals("Could not open disc. Damaged CISO block table. The previous disc image is unchanged.");

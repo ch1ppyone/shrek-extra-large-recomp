@@ -4,19 +4,24 @@ import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.Arrays;
 
 final class DiscImage {
     private static final long DISC_SIZE = 1459978240L;
     private static final String USA_DOL = "ee002e65d380f4ecfc9e1494487ec44f819ebec1";
     private static final String PAL_DOL = "11735321a44712d68279ee004effc1ab125bf8e0";
     private final RandomAccessFile file;
+    private final boolean pal;
     private int block;
     private int[] map;
 
-    static void verify(File path) throws IOException { verify(path, false); }
+    static boolean detectPal(File path) throws IOException {
+        try (RandomAccessFile file = new RandomAccessFile(path, "r")) {
+            return new DiscImage(file, null).pal;
+        }
+    }
 
     static void verify(File path, boolean pal) throws IOException {
         try (RandomAccessFile file = new RandomAccessFile(path, "r")) {
@@ -24,9 +29,7 @@ final class DiscImage {
         }
     }
 
-    DiscImage(RandomAccessFile file) throws IOException { this(file, false); }
-
-    private DiscImage(RandomAccessFile file, boolean pal) throws IOException {
+    DiscImage(RandomAccessFile file, Boolean expectedPal) throws IOException {
         this.file = file;
         if (file.length() < 0x8000) throw new IOException("Образ слишком короткий.");
         if (file.readInt() == 0x4349534f) {
@@ -54,9 +57,12 @@ final class DiscImage {
             }
         }
         ByteBuffer header = read(0, 0x440);
-        if (!Arrays.equals(Arrays.copyOf(header.array(), 6), (pal ? "GS9P6S" : "GS9E6S").getBytes(java.nio.charset.StandardCharsets.US_ASCII))
-                || header.getInt(0x1c) != 0xc2339f3d)
-            throw new IOException(pal ? "Выберите ISO или CISO европейской версии GS9P6S." : "Выберите ISO или CISO американской версии GS9E6S.");
+        String id = new String(header.array(), 0, 6, StandardCharsets.US_ASCII);
+        pal = id.equals("GS9P6S");
+        if ((!pal && !id.equals("GS9E6S")) || header.getInt(0x1c) != 0xc2339f3d)
+            throw new IOException("Выберите ISO или CISO версии GS9E6S или GS9P6S.");
+        if (expectedPal != null && pal != expectedPal)
+            throw new IOException(expectedPal ? "Выберите ISO или CISO европейской версии GS9P6S." : "Выберите ISO или CISO американской версии GS9E6S.");
         if (block == 0 && file.length() != DISC_SIZE)
             throw new IOException("Нужен полный образ ISO на 1 459 978 240 байт.");
         long offset = Integer.toUnsignedLong(header.getInt(0x420));

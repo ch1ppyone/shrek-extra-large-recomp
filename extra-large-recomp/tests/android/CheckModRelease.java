@@ -85,10 +85,10 @@ public class CheckModRelease {
                 return next;
             }
         } : null);
-        File ru = new File(args[0]), hd = new File(args[1]);
+        File ru = new File(args[0]), hd = new File(args[1]), pal = new File(args[3]);
         stage = new File(args[2], "download.part");
         for (ModRelease mod : ModRelease.values()) {
-            File source = mod == ModRelease.RU ? ru : hd;
+            File source = mod == ModRelease.RU ? ru : mod == ModRelease.RU_PAL ? pal : hd;
             metadata(source.getName(), source.length());
             if (mod == ModRelease.RU) new Response(ASSET, 302, REDIRECT, null);
             new Response(mod == ModRelease.RU ? REDIRECT : ASSET, 200, null, Files.newInputStream(source.toPath()));
@@ -102,6 +102,8 @@ public class CheckModRelease {
         }
         reject(TOKEN + "\r\nX-Bad: bad");
         metadata(ru.getName(), ru.length() + 1);
+        reject(TOKEN);
+        metadata(pal.getName(), pal.length());
         reject(TOKEN);
         metadata(hd.getName(), hd.length());
         reject(TOKEN);
@@ -124,6 +126,6 @@ public class CheckModRelease {
         metadata(ru.getName(), ru.length());
         new Response(ASSET, 200, null, null);
         reject(TOKEN);
-        System.out.println("PASS release metadata, RU redirect, HD direct stream, integrity, token isolation and errors");
+        System.out.println("PASS release metadata, USA RU redirect, PAL RU and HD streams, integrity, token isolation and errors");
     }
 }

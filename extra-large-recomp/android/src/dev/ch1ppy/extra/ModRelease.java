@@ -15,7 +15,8 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 enum ModRelease {
-    RU("Shrek-RU-patch.zip", 5023717L, RussianPatch.PATCH_SHA256),
+    RU("Shrek-RU-patch.zip", 4945848L, RussianPatch.PATCH_SHA256),
+    RU_PAL("Shrek-RU-PAL-patch.zip", 4965353L, RussianPatch.PAL_PATCH_SHA256),
     HD("Shrek-HD-4x.zip", 215228438L, "64b506c0215ec2e5e7c20735b3f0a01416c03bca11ef8af126d24c38b103f9e0");
 
     static final String TAG = "mods-v0.1.0-alpha.1";

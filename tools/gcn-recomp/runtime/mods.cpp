@@ -19,6 +19,7 @@
 #include "platform.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -33,9 +34,13 @@ struct ModFile {
 
 static std::vector<ModFile> g_mods;
 static std::string g_mod_name;
+// Audio can still be reading from the disc when the guest changes language.
+static std::atomic<bool> g_disabled{false};
+
+void mods_disable() { g_disabled.store(true, std::memory_order_relaxed); }
 
 bool mods_has_file(const char* name, const char* path) {
-    if (g_mod_name != name) return false;
+    if (g_disabled.load(std::memory_order_relaxed) || g_mod_name != name) return false;
     for (const auto& m : g_mods)
         if (m.path == path) return true;
     return false;
@@ -216,6 +221,7 @@ void mods_init() {
 }
 
 bool mods_read_some(uint64_t offset, void* dst, uint32_t len, uint32_t* served) {
+    if (g_disabled.load(std::memory_order_relaxed)) return false;
     for (auto& m : g_mods) {
         if (offset < m.start || offset >= m.start + m.size) continue;
         uint64_t rel = offset - m.start;
@@ -230,6 +236,7 @@ bool mods_read_some(uint64_t offset, void* dst, uint32_t len, uint32_t* served) 
 }
 
 uint64_t mods_next_start(uint64_t offset) {
+    if (g_disabled.load(std::memory_order_relaxed)) return UINT64_MAX;
     uint64_t next = UINT64_MAX;
     for (const auto& m : g_mods)
         if (m.start > offset) next = std::min(next, m.start);

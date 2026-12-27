@@ -42,7 +42,7 @@ class DeltaTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "zlib"):
                 patch.rebuild(disc, delta[:-1] + bytes([delta[-1] ^ 1]))
         source[-1] ^= 1
-        with self.assertRaisesRegex(ValueError, "GS9E6S"):
+        with self.assertRaisesRegex(ValueError, "регион"):
             patch.rebuild(disc, delta)
 
     def test_invalid_archive_before_disc(self):
@@ -73,29 +73,57 @@ def make_ciso(iso, ciso):
         target.write(header)
 
 
-@unittest.skipUnless(os.getenv("SHREK_TEST_DISC"), "Requires a local GS9E6S ISO")
 class LocalDiscTests(unittest.TestCase):
+    @unittest.skipUnless(os.getenv("SHREK_TEST_PAL"), "Requires a local GS9P6S image")
+    def test_pal_region(self):
+        image = Path(os.environ["SHREK_TEST_PAL"]).resolve()
+        pal = Path(os.getenv("SHREK_TEST_PAL_PATCH", PATCH.with_name("Shrek-RU-PAL-patch.zip")))
+        with zipfile.ZipFile(pal) as archive:
+            self.assertEqual(sorted(archive.namelist()), [name + ".delta" for name in library.RU_ASSETS])
+            self.assertEqual(sum(patch.HEADER.unpack_from(archive.read(n))[-1] for n in archive.namelist()), 17)
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            self.assertEqual(patch.install_ru_patch(home, image, pal), library.PAL_PACK_SHA256)
+            target = home / library.PAL / "mods/ru"
+            self.assertFalse((home / "mods").exists())
+            self.assertEqual(library.russian_mod(home, library.PAL), target)
+            if PATCH.exists():
+                with self.assertRaisesRegex(ValueError, "регион"):
+                    patch.install_ru_patch(home, image, PATCH)
+            if os.getenv("SHREK_TEST_DISC"):
+                with self.assertRaisesRegex(ValueError, "регион"):
+                    patch.install_ru_patch(home, Path(os.environ["SHREK_TEST_DISC"]), pal)
+            self.assert_overlay(target, True)
+            if shutil.which("javac") and shutil.which("java"):
+                subprocess.run([*self.java(home), "--pal", image, pal, home], check=True)
+                self.assert_overlay(home / "ru", True)
+
+    def java(self, home):
+        src = PORT / "android/src/dev/ch1ppy/extra"
+        subprocess.run(["javac", "--release", "8", "-encoding", "UTF-8", "-d", home,
+                        *(src / (n + ".java") for n in ("DiscImage", "RussianPack", "RussianPatch")),
+                        PORT / "tests/android/CheckRussianPatch.java"], check=True)
+        return ["java", "-ea", "-Xmx48m", "-cp", home, "dev.ch1ppy.extra.CheckRussianPatch"]
+
+    @unittest.skipUnless(os.getenv("SHREK_TEST_DISC"), "Requires a local GS9E6S ISO")
     def test_iso_ciso_and_corruption(self):
         image = Path(os.environ["SHREK_TEST_DISC"]).resolve()
         self.assertTrue(patch.is_patch(PATCH))
         with zipfile.ZipFile(PATCH) as archive:
             self.assertEqual(sorted(archive.namelist()),
-                             sorted([name + ".delta" for name in library.RU_FILES] + ["cinema.bin"]))
+                             [name + ".delta" for name in library.RU_ASSETS])
             headers = [patch.HEADER.unpack_from(archive.read(name + ".delta")) for name in library.RU_FILES]
             self.assertEqual(sum(row[-1] for row in headers), 18)
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
             ciso = home / "disc.ciso"
             make_ciso(image, ciso)
+            library.write_file(home / "mods/ru/cinema.bin", b"legacy movie overlay")
             for disc in (image, ciso):
                 self.assertEqual(patch.install_ru_patch(home, disc, PATCH), library.RU_PACK_SHA256)
                 self.assert_overlay(home / "mods/ru")
             if shutil.which("javac") and shutil.which("java"):
-                src = PORT / "android/src/dev/ch1ppy/extra"
-                subprocess.run(["javac", "--release", "8", "-encoding", "UTF-8", "-d", home,
-                                *(src / (n + ".java") for n in ("DiscImage", "RussianPack", "RussianPatch")),
-                                PORT / "tests/android/CheckRussianPatch.java"], check=True)
-                java = ["java", "-ea", "-Xmx48m", "-cp", home, "dev.ch1ppy.extra.CheckRussianPatch"]
+                java = self.java(home)
                 subprocess.run([*java, ciso, PATCH, home], check=True)
                 self.assert_overlay(home / "ru")
             # Only the temporary CISO changes. Its game ID, DOL and FST stay intact.
@@ -105,20 +133,21 @@ class LocalDiscTests(unittest.TestCase):
             with ciso.open("r+b") as output:
                 output.seek(pos)
                 output.write(b"\xff")
-            with self.assertRaisesRegex(ValueError, "GS9E6S"):
+            with self.assertRaisesRegex(ValueError, "регион"):
                 patch.install_ru_patch(home, ciso, PATCH)
             self.assert_overlay(home / "mods/ru")
             if shutil.which("javac") and shutil.which("java"):
                 subprocess.run([*java, image, PATCH, home, ciso], check=True)
                 self.assert_overlay(home / "ru")
 
-    def assert_overlay(self, folder):
+    def assert_overlay(self, folder, pal=False):
+        self.assertEqual({p.name for p in folder.iterdir()}, {*library.RU_FILES, "manifest.txt"})
         digest = hashlib.sha256()
         for name in library.RU_ASSETS:
             data = (folder / name).read_bytes()
             digest.update(name.encode("ascii") + b"\0" + struct.pack(">I",len(data)) + data)
-        self.assertEqual(digest.hexdigest(), library.RU_PACK_SHA256)
-        self.assertEqual((folder / "manifest.txt").read_bytes(), library.RU_MANIFEST)
+        self.assertEqual(digest.hexdigest(), library.PAL_PACK_SHA256 if pal else library.RU_PACK_SHA256)
+        self.assertEqual((folder / "manifest.txt").read_bytes(), library.PAL_MANIFEST if pal else library.RU_MANIFEST)
 
 
 if __name__ == "__main__":

@@ -16,5 +16,8 @@
         <activity android:name=".GameActivity" android:process=":game" android:exported="false"
             android:screenOrientation="sensorLandscape" android:enableOnBackInvokedCallback="false"
             android:configChanges="density|keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"/>
+        <activity android:name=".GameActivityPal" android:process=":game_pal" android:exported="false"
+            android:screenOrientation="sensorLandscape" android:enableOnBackInvokedCallback="false"
+            android:configChanges="density|keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"/>
     </application>
 </manifest>

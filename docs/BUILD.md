@@ -11,7 +11,9 @@ The build selects a symbol map from the disc ID and checks the SHA-1 of the extr
 | USA | GS9E6S | 3,966,368 | `ee002e65d380f4ecfc9e1494487ec44f819ebec1` |
 | Europe | GS9P6S | 3,936,640 | `11735321a44712d68279ee004effc1ab125bf8e0` |
 
-Extract a ZIP or 7z archive first. Use ISO or CISO for the command line and Android. The desktop launcher also converts RVZ and WIA when [dtk](https://github.com/encounter/decomp-toolkit) is on PATH. Allow 1.46 GB of additional space for conversion.
+On desktop, drop an ISO, CISO, ZIP or 7z onto the launcher. Each archive must contain a single ISO or CISO and have no password. ZIP supports Store and Deflate. For 7z, macOS uses the built-in tar. Windows can use 7-Zip or a compatible system tar. Linux needs 7zz, 7z or bsdtar. Allow up to 1.5 GB for extraction. The launcher keeps the verified image in your library. You can switch back without unpacking it again.
+
+Use ISO or CISO for the command line and Android. The desktop launcher also converts RVZ and WIA when [dtk](https://github.com/encounter/decomp-toolkit) is on PATH. Allow 1.46 GB of additional space for conversion.
 
 ## Desktop requirements
 
@@ -62,7 +64,7 @@ python3 extra-large-recomp/launcher/library.py build "$HOME/ShrekExtraLarge" "/p
 SHREK_HOME="$HOME/ShrekExtraLarge" sh Start.sh
 ```
 
-USA builds and saves stay in the selected folder. European builds and saves go in its **GS9P6S** subdirectory. With a European executable, set `GCN_LANGUAGE` to `en`, `de`, `fr`, `es` or `it` when starting the game directly. The default is English.
+USA builds and saves stay in the selected folder. European builds and saves go in its **GS9P6S** subdirectory. With a European executable, set `GCN_LANGUAGE` to `en`, `de`, `fr`, `es` or `it` when starting the game directly. The default is English. To enable the sixth menu entry, install the matching PAL translation, set `GCN_LANGUAGE=en` and point `GCN_MOD` to the installed **GS9P6S/mods/ru** directory. Leave `GCN_MOD` unset for the five original languages.
 
 The launcher normally manages its own app data directory. Set `SHREK_HOME` to use a specific folder. Use a separate directory for each player library.
 
@@ -81,10 +83,14 @@ Choose one of `off`, `fxaa`, `msaa2`, `msaa4` or `msaa8` for `--aa`. Lighting ac
 Use an ARM64 Android 9+ device with OpenGL ES 3.0 or later. To build on macOS or Linux, install JDK 17, Android SDK Platform 36, Build Tools 36.0.0, NDK 28.2.13676358, CMake, Ninja, Python, zip and unzip. Set **ANDROID_HOME** and **JAVA_HOME** to their installation directories.
 
 ```sh
-sh extra-large-recomp/scripts/build-android.sh "/path/to/game.iso"
+sh extra-large-recomp/scripts/build-android.sh "/path/to/USA.iso" "/path/to/Europe.ciso"
 ```
 
-Look in **workspace/builds/build/android-arm64** for the USA **shrek-debug.apk** or in its **GS9P6S** subdirectory for the European APK. The European app has its own package name, icon label, app data and signing key. You can install both. Select the same region of disc used to build the APK. Keep the local debug key if you want to install updates without uninstalling. Export saves first. The APK includes code built from your disc and is for personal use.
+This builds one **workspace/builds/build/android-arm64/shrek-debug.apk** with one launcher icon. Either order works. If you have only one disc, omit the second argument. That APK can run only the region you built. The APK includes code built from your discs and is for personal use.
+
+Install the APK and tap **Choose ISO or CISO**. The app verifies the disc and automatically switches to it. Import a second disc the same way. You can now switch between them without copying again. The game language, memory cards, backups and installed patches stay separate.
+
+Keep the debug key from the USA build directory to install updates over the original app. If you used the earlier standalone European app (`dev.ch1ppy.extra.pal`), export its RAW cards **before uninstalling it**. Import them after selecting your European disc in the combined app. Android keeps the old app's files private.
 
 ## Checks
 
@@ -109,4 +115,4 @@ sh extra-large-recomp/scripts/check-memcard.sh
 sh extra-large-recomp/scripts/check-threads.sh
 ```
 
-For the optional translation integrity test, set **SHREK_TEST_DISC** to a full USA ISO and **SHREK_TEST_PATCH** to the downloaded **Shrek-RU-patch.zip** before running the Python tests. The test creates a temporary CISO and verifies both formats. With a JDK installed it also checks the Java installer.
+For the optional translation integrity test, set **SHREK_TEST_DISC** to a full USA ISO and **SHREK_TEST_PATCH** to the downloaded **Shrek-RU-patch.zip** before running the Python tests. The test creates a temporary CISO and verifies both formats. For Europe, set **SHREK_TEST_PAL** to your PAL ISO or CISO and **SHREK_TEST_PAL_PATCH** to **Shrek-RU-PAL-patch.zip**. With both discs present, the tests also verify rejection of mismatched patches. With a JDK installed they check the Java installer.

@@ -15,12 +15,19 @@ import ru_patch as patch
 
 
 def locations(fst):
+    # PAL repeats level names in five directories. Resolve exact disc paths.
     count = struct.unpack_from(">I", fst, 8)[0]
-    for pos in range(12, count * 12, 12):
-        key, offset, size = struct.unpack_from(">3I", fst, pos)
-        if key >> 24 == 0:
-            name = fst[12 * count + key:].split(b"\0", 1)[0].decode("ascii")
-            yield name, (offset, size)
+    folders = [(count, "")]
+    for i in range(1, count):
+        while i >= folders[-1][0]:
+            folders.pop()
+        key, offset, size = struct.unpack_from(">3I", fst, i * 12)
+        name = fst[12 * count + (key & 0xFFFFFF):].split(b"\0", 1)[0].decode("ascii")
+        path = folders[-1][1] + name
+        if key >> 24:
+            folders.append((size, path + "/"))
+        else:
+            yield path, (offset, size)
 
 
 def make_delta(disc, offset, size, target):
@@ -56,20 +63,23 @@ def make_delta(disc, offset, size, target):
 def build(image, overlay):
     payload = io.BytesIO()
     digest = hashlib.sha256()
-    with patch.disc_image(image) as (disc, fst), zipfile.ZipFile(payload, "w") as out:
-        files = dict(locations(fst))
+    region = library.verify_image(image)
+    manifest = library.PAL_MANIFEST if region == library.PAL else library.RU_MANIFEST
+    expected = library.PAL_PACK_SHA256 if region == library.PAL else library.RU_PACK_SHA256
+    with patch.disc_image(image, region) as (disc, fst), zipfile.ZipFile(payload, "w") as out:
+        entries = dict(locations(fst))
+        files = {Path(path).name: entries[path] for path in manifest.decode("ascii").splitlines()}
         for name in library.RU_ASSETS:
             raw = (overlay / name).read_bytes()
             digest.update(name.encode("ascii") + b"\0" + struct.pack(">I", len(raw)))
             digest.update(raw)
-            if name != "cinema.bin":
-                raw = make_delta(disc, *files[name], raw)
-                name += ".delta"
+            raw = make_delta(disc, *files[name], raw)
+            name += ".delta"
             # Explicit metadata makes repeated builds deterministic across hosts.
             entry = zipfile.ZipInfo(name)
             entry.create_system = 3
             out.writestr(entry, raw, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
-    if digest.hexdigest() != library.RU_PACK_SHA256:
+    if digest.hexdigest() != expected:
         raise ValueError("Local overlay does not match RU_PACK_SHA256")
     if payload.tell() > patch.LIMIT:
         raise ValueError("Patch exceeds the launcher download limit")
@@ -80,9 +90,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("image", type=Path)
     parser.add_argument("--overlay", type=Path, default=library.RU)
-    parser.add_argument("--output", type=Path,
-                        default=library.ROOT / "workspace/builds/build/Shrek-RU-patch.zip")
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
+    if args.output is None:
+        filename = "Shrek-RU-PAL-patch.zip" if library.verify_image(args.image) == library.PAL else "Shrek-RU-patch.zip"
+        args.output = library.ROOT / "workspace/builds/build" / filename
     if args.output.suffix.lower() != ".zip" or args.output.resolve() == args.image.resolve():
         parser.error("Choose a separate output ZIP")
     result = build(args.image, args.overlay)

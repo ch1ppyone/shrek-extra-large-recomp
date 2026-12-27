@@ -17,7 +17,7 @@ import java.util.zip.ZipFile;
 final class RussianPack {
     static final long LIMIT = 100L << 20;
 
-    // Manifest order. The renderer reads cinema.bin outside the disc FST.
+    // Manifest order. Only legacy local USA packs may also contain cinema.bin.
     private static final int BOOK_FILES = 12;
     private static final String[] FILES = {
         "english.lmp", "menus.lmp", "swamp.lmp", "common.lmp", "cathedral.lmp", "cindy.lmp",
@@ -26,6 +26,10 @@ final class RussianPack {
     private static final int[] SIZES = {
         8192, 2404352, 9060352, 4055040, 12374016, 12021760, 11186176, 10809344, 9277440, 11845632, 10203136, 10989568
     };
+    private static final int[] PAL_SIZES = {
+        12288, 2392064, 9052160, 4050944, 12374016, 12001280, 11186176, 10838016, 9281536, 11845632, 10203136, 10993664
+    };
+    private static final String PAL_SHA256 = "7e11eab2012e98ef36f7cf2ccd830a1df8a261e3759ecb4e2c90ebce71d1ce33";
     // Same whole-package digest as the desktop installer, including historical subsets.
     private static final String[] PACKS = {
         "15c9849f0e68d337f1f1ba236e98e27f70121d8295f4d95099f8f929ded09432", // 2 files, 17
@@ -51,21 +55,21 @@ final class RussianPack {
         "1c6c9c328acd3450b4c22ba5f39dfded1c0a803ac9d4987a984bdc0ce70291f3", // 13 files, vector font
     };
 
-    private static boolean validSize(int index, long bytes) {
-        if (index < BOOK_FILES) return bytes == SIZES[index];
+    private static boolean validSize(int index, long bytes, boolean pal) {
+        if (index < BOOK_FILES) return bytes == (pal ? PAL_SIZES : SIZES)[index];
         return bytes == 647900 || bytes == 4555588 || bytes == 6678833 || bytes == 6708275 || bytes == 6757511;
     }
 
     private static final String INVALID = "Выберите исходный ZIP перевода без изменений и дополнительных файлов.";
 
-    private static boolean supported(int count) {
-        return count == 2 || count == 3 || count == BOOK_FILES || count == FILES.length;
+    private static boolean supported(int count, boolean pal) {
+        return count == BOOK_FILES || (!pal && (count == 2 || count == 3 || count == FILES.length));
     }
 
-    private static byte[] manifest(int count) {
+    private static byte[] manifest(int count, boolean pal) {
         StringBuilder text = new StringBuilder();
         for (int i = 0; i < Math.min(count, BOOK_FILES); i++)
-            text.append("shrek/media/").append(FILES[i]).append('\n');
+            text.append(pal && i >= 2 ? "shrek/media_eng/" : "shrek/media/").append(FILES[i]).append('\n');
         return text.toString().getBytes(StandardCharsets.US_ASCII);
     }
 
@@ -77,9 +81,9 @@ final class RussianPack {
         return Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) && file.length() == size;
     }
 
-    static boolean installed(File dir) { return fileCount(dir) != 0; }
+    static boolean installed(File dir, boolean pal) { return fileCount(dir, pal) != 0; }
 
-    private static synchronized int fileCount(File dir) {
+    private static synchronized int fileCount(File dir, boolean pal) {
         // A process exit between the two renames leaves only the previous package.
         if (!dir.exists()) {
             File old = previous(dir);
@@ -88,13 +92,13 @@ final class RussianPack {
         if (!Files.isDirectory(dir.toPath(), LinkOption.NOFOLLOW_LINKS)) return 0;
         String[] files = dir.list();
         int count = files == null ? 0 : files.length - 1;
-        if (!supported(count)) return 0;
+        if (!supported(count, pal)) return 0;
         for (int i = 0; i < count; i++) {
             File file = new File(dir, FILES[i]);
             if (!Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS)
-                    || !validSize(i, file.length())) return 0;
+                    || !validSize(i, file.length(), pal)) return 0;
         }
-        return regular(new File(dir, "manifest.txt"), manifest(count).length) ? count : 0;
+        return regular(new File(dir, "manifest.txt"), manifest(count, pal).length) ? count : 0;
     }
 
     // Bound actual inflated bytes even if ZIP metadata claims a smaller size.
@@ -110,9 +114,9 @@ final class RussianPack {
         if (input.read() != -1) throw new IOException(INVALID);
     }
 
-    static synchronized void verify(File dir) throws IOException {
-        int count = fileCount(dir);
-        if (count == 0 || !Arrays.equals(manifest(count), Files.readAllBytes(new File(dir, "manifest.txt").toPath())))
+    static synchronized void verify(File dir, boolean pal) throws IOException {
+        int count = fileCount(dir, pal);
+        if (count == 0 || !Arrays.equals(manifest(count, pal), Files.readAllBytes(new File(dir, "manifest.txt").toPath())))
             throw new IOException(INVALID);
         String[] names = Arrays.copyOf(FILES, count);
         Arrays.sort(names);
@@ -127,7 +131,8 @@ final class RussianPack {
                 transfer(input, null, hash, size);
             }
         }
-        if (!Arrays.asList(PACKS).contains(DiscImage.hex(hash.digest()))) throw new IOException(INVALID);
+        String digest = DiscImage.hex(hash.digest());
+        if (!(pal ? PAL_SHA256.equals(digest) : Arrays.asList(PACKS).contains(digest))) throw new IOException(INVALID);
     }
 
     private static void discard(File dir) {
@@ -158,27 +163,27 @@ final class RussianPack {
         discard(old);
     }
 
-    static void install(File dir, File archive) throws IOException {
+    static void install(File dir, File archive, boolean pal) throws IOException {
         if (archive.length() > LIMIT) throw new IOException("Файл слишком большой.");
         File stage = Files.createTempDirectory(dir.getParentFile().toPath(), "ru-").toFile();
         try {
             try (ZipFile zip = new ZipFile(archive)) {
                 int count = zip.size();
-                if (!supported(count)) throw new IOException(INVALID);
+                if (!supported(count, pal)) throw new IOException(INVALID);
                 for (int i = 0; i < count; i++) {
                     String file = FILES[i];
                     ZipEntry entry = zip.getEntry(file);
                     if (entry == null || !file.equals(entry.getName()) ||
-                            !validSize(i, entry.getSize()))
+                            !validSize(i, entry.getSize(), pal))
                         throw new IOException(INVALID);
                     try (InputStream in = zip.getInputStream(entry);
                          OutputStream out = Files.newOutputStream(new File(stage, file).toPath())) {
                         transfer(in, out, null, (int) entry.getSize());
                     }
                 }
-                Files.write(new File(stage, "manifest.txt").toPath(), manifest(count));
+                Files.write(new File(stage, "manifest.txt").toPath(), manifest(count, pal));
             }
-            verify(stage);
+            verify(stage, pal);
             publish(dir, stage);
         } finally {
             discard(stage);

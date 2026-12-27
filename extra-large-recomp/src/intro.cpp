@@ -368,11 +368,10 @@ bool shrek_intro(uint8_t* rgba, uint32_t width, uint32_t height) {
     if (width != 640 || height != 480) return true;
     uint32_t frame;
     const char* name = movie_name(frame);
-    if (!name) return true;
+    if (!name || !mods_has_file("ru", "shrek/media/english.lmp") || layers().empty()) return true;
 #ifdef __ANDROID__
     last_book_ms.store(now_ms(), std::memory_order_relaxed);
 #endif
-    if (!mods_has_file("ru", "shrek/media/english.lmp")) return true;
     // The final opening spread fades to video black. The ending starts in reverse.
     int light = 256;
     if (!strcmp(name, "intro") && frame > 3750)

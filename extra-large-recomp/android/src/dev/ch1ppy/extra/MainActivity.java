@@ -24,42 +24,60 @@ import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.Date;
 
 public class MainActivity extends Activity {
     private static final int PICK_DISC = 1, PLAY = 2, PICK_HD = 3, PICK_RU = 7;
-    private static final int IMPORT = 4, EXPORT = 5, RESTORE = 6;
+    private static final int IMPORT = 4, EXPORT = 5, RESTORE = 6, SWITCH_DISC = 8;
     private static final int LIME = 0xffc1e783, INK = 0xff101b17;
     private LinearLayout panel;
-    private SharedPreferences prefs;
+    private SharedPreferences launcher, prefs;
     private TextView status;
     private ProgressBar progress;
-    private Button pick, play, pickHd, cards, pickRu, downloadRu, downloadHd;
+    private Button pick, switchDisc, play, pickHd, cards, pickRu, downloadRu, downloadHd;
     private Switch hd;
-    private File disc;
+    private DiscLibrary library;
+    private File home, disc;
     private boolean busy, ready, english, pal;
+    private String gameKey;
+    private ModRelease translation;
     private String current = "";
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        prefs = getPreferences(MODE_PRIVATE);
-        english = prefs.getInt("language", 2) == 2;
-        pal = getPackageName().endsWith(".pal");
-        disc = new File(getFilesDir(), "game.iso");
+        launcher = getPreferences(MODE_PRIVATE);
+        english = launcher.getInt("language", 2) == 2;
+        try {
+            library = new DiscLibrary(getFilesDir(), getApplicationInfo().sourceDir);
+        } catch (IOException e) {
+            Toast.makeText(this, UiText.message(e.getMessage(), english), Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+        selectRegion(library.initialPal(launcher.getBoolean("pal", false)));
         layout();
         if (disc.exists()) prepare(null, PICK_DISC);
+        else if (library.supports(!pal)) show("Выберите ISO или CISO версии GS9E6S или GS9P6S.");
         else show(pal ? "Выберите свой образ диска Европы (GS9P6S). Копия займёт до 1,5 ГБ."
                       : "Выберите свой образ диска США (GS9E6S). Копия займёт до 1,5 ГБ.");
+    }
+
+    private void selectRegion(boolean europe) {
+        pal = europe;
+        home = library.home(pal);
+        disc = library.disc(pal);
+        prefs = pal ? getSharedPreferences("GS9P6S", MODE_PRIVATE) : launcher;
+        gameKey = pal ? "palLanguage" : "gameLanguage";
+        translation = pal ? ModRelease.RU_PAL : ModRelease.RU;
     }
 
     @Override public void onConfigurationChanged(Configuration config) {
@@ -92,12 +110,11 @@ public class MainActivity extends Activity {
         else body.addView(panel);
         text("Shrek Extra Large", wide ? 24 : 28, 0xfff4f6e8).setTypeface(Typeface.DEFAULT_BOLD);
         options(tr("Язык интерфейса", "Interface language"), "language", "Русский", "English");
-        boolean installed = !pal && RussianPack.installed(new File(getFilesDir(), "ru"));
-        if (pal) {
-            options(tr("Язык игры", "Game language"), "palLanguage", "English", "Deutsch", "Français", "Español", "Italiano");
-        } else if (installed) {
-            options(tr("Язык игры · перевод частичный", "Game language · partial Russian translation"),
-                    "gameLanguage", "English", "Русский");
+        boolean installed = RussianPack.installed(new File(home, "ru"), pal);
+        String[] languages = UiText.gameLanguages(pal, installed);
+        if (languages.length > 1) {
+            options(installed ? tr("Язык игры · перевод частичный", "Game language · partial Russian translation")
+                              : tr("Язык игры", "Game language"), gameKey, languages);
         } else {
             text(tr("Язык игры · английский (оригинал)", "Game language · English (original)"), 14, 0xffa4b9ae);
         }
@@ -106,27 +123,29 @@ public class MainActivity extends Activity {
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         panel.addView(progress);
         pick = button(tr("Выбрать ISO или CISO", "Choose ISO or CISO"), v -> choose(PICK_DISC));
-        play = button(tr("Играть", "Play"), v -> {
+        switchDisc = library.available(!pal)
+                ? button(pal ? tr("Переключиться на США", "Switch to USA") : tr("Переключиться на Европу", "Switch to Europe"),
+                         v -> prepare(null, SWITCH_DISC)) : null;
+        play = button(tr("Играть", "Play") + (pal ? tr(" · Европа", " · Europe") : tr(" · США", " · USA")), v -> {
             boolean textures = !pal && hd.isEnabled() && hd.isChecked();
+            int choice = prefs.getInt(gameKey, 1);
             busy = true;
             show("Запуск игры…");
-            startActivityForResult(new Intent(this, GameActivity.class)
+            startActivityForResult(new Intent(this, pal ? GameActivityPal.class : GameActivity.class)
                     .putExtra("slot", prefs.getInt("slot", 1))
                     .putExtra("hd", textures)
-                    .putExtra("ru", installed && prefs.getInt("gameLanguage", 1) == 2)
+                    .putExtra("ru", installed && choice == languages.length)
                     .putExtra("english", english)
-                    .putExtra("palLanguage", pal ? prefs.getInt("palLanguage", 1) : 0)
+                    .putExtra("palLanguage", pal ? choice : 0)
                     .putExtra("widescreen", prefs.getInt("aspect", 1) == 2)
                     .putExtra("scale", prefs.getInt("scale", 1)), PLAY);
         });
         play.setBackgroundTintList(ColorStateList.valueOf(LIME));
         play.setTextColor(INK);
-        if (!pal) {
-            pickRu = button(installed ? tr("Обновить перевод RU из ZIP", "Update Russian translation from ZIP")
-                                       : tr("Импортировать перевод RU из ZIP", "Import partial Russian translation from ZIP"),
-                    v -> choose(PICK_RU));
-            downloadRu = downloadButton(PICK_RU, installed, ModRelease.RU);
-        }
+        pickRu = button(installed ? tr("Обновить перевод RU из ZIP", "Update Russian translation from ZIP")
+                                   : tr("Импортировать перевод RU из ZIP", "Import partial Russian translation from ZIP"),
+                v -> choose(PICK_RU));
+        downloadRu = downloadButton(PICK_RU, installed, translation);
         text(tr("Касания или геймпад. Нажмите «Назад» для паузы и выхода.",
                 "Use touch or a gamepad. Press Back to pause or quit."), 14, 0xffa4b9ae);
         if (wide) {
@@ -147,7 +166,7 @@ public class MainActivity extends Activity {
         hd.setOnCheckedChangeListener((view, enabled) -> prefs.edit().putBoolean("hd", enabled).apply());
         panel.addView(hd);
         pickHd = button(tr("Импортировать текстуры из ZIP", "Import textures from ZIP"), v -> choose(PICK_HD));
-        downloadHd = downloadButton(PICK_HD, HdPack.installed(getFilesDir()), ModRelease.HD);
+        downloadHd = downloadButton(PICK_HD, HdPack.installed(home), ModRelease.HD);
     }
 
     private Button downloadButton(int request, boolean installed, ModRelease mod) {
@@ -203,6 +222,9 @@ public class MainActivity extends Activity {
         boolean stacked = values.length > 3 || config.screenWidthDp < 310 * config.fontScale;
         group.setOrientation(stacked ? RadioGroup.VERTICAL : RadioGroup.HORIZONTAL);
         text(label, 14, LIME);
+        SharedPreferences settings = key.equals("language") ? launcher : prefs;
+        int selected = settings.getInt(key, key.equals("language") ? 2 : 1);
+        if (selected < 1 || selected > values.length) selected = 1;
         for (int i = 0; i < values.length; i++) {
             RadioButton radio = new RadioButton(this);
             radio.setId(View.generateViewId());
@@ -212,11 +234,11 @@ public class MainActivity extends Activity {
             radio.setGravity(Gravity.CENTER_VERTICAL);
             radio.setMinHeight(dp(48));
             group.addView(radio, new RadioGroup.LayoutParams(stacked ? -1 : 0, -2, stacked ? 0f : 1f));
-            if (prefs.getInt(key, key.equals("language") ? 2 : 1) == i + 1) radio.setChecked(true);
+            if (selected == i + 1) radio.setChecked(true);
         }
         group.setOnCheckedChangeListener((g, id) -> {
             int choice = 1 + g.indexOfChild(g.findViewById(id));
-            prefs.edit().putInt(key, choice).apply();
+            settings.edit().putInt(key, choice).apply();
             if (key.equals("language")) {
                 boolean keyboard = !g.isInTouchMode();
                 english = choice == 2;
@@ -236,14 +258,14 @@ public class MainActivity extends Activity {
     private void manageCards() {
         int slot = prefs.getInt("slot", 1);
         String caption = tr("Карта памяти · слот ", "Memory card · slot ") + slot;
-        String preview = SaveCard.preview(new File(getFilesDir(), "saves/slot" + slot + "/memcard_a.raw"));
+        String preview = SaveCard.preview(new File(home, "saves/slot" + slot + "/memcard_a.raw"));
         new AlertDialog.Builder(this).setTitle(preview.isEmpty() ? caption : caption + "\n" + preview)
                 .setItems(new String[]{tr("Импортировать .raw", "Import .raw"), tr("Экспортировать .raw", "Export .raw"),
                         tr("Восстановить копию", "Restore backup")},
                         (dialog, item) -> {
             if (item == 0) choose(IMPORT);
             else if (item == 1) {
-                if (!new File(getFilesDir(), "saves/slot" + slot + "/memcard_a.raw").isFile()) {
+                if (!new File(home, "saves/slot" + slot + "/memcard_a.raw").isFile()) {
                     show("В этом слоте ещё нет карты.");
                     return;
                 }
@@ -251,7 +273,7 @@ public class MainActivity extends Activity {
                         .addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream")
                         .putExtra(Intent.EXTRA_TITLE, (pal ? "GS9P6S-slot" : "GS9E6S-slot") + slot + ".raw"), EXPORT);
             } else {
-                File[] copies = SaveCard.history(getFilesDir(), slot)
+                File[] copies = SaveCard.history(home, slot)
                         .listFiles((dir, name) -> name.matches("[a-f0-9]{64}\\.raw"));
                 if (copies == null || copies.length == 0) {
                     show("В этом слоте ещё нет резервных копий.");
@@ -282,7 +304,7 @@ public class MainActivity extends Activity {
         show("Проверка карты…");
         new Thread(() -> {
             String message;
-            try (SaveCard save = new SaveCard(getFilesDir(), slot)) {
+            try (SaveCard save = new SaveCard(getFilesDir(), home, slot)) {
                 if (request == EXPORT) {
                     byte[] bytes = SaveCard.read(save.card);
                     try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
@@ -329,13 +351,14 @@ public class MainActivity extends Activity {
         status.setText(UiText.message(message, english));
         status.post(() -> status.requestRectangleOnScreen(new Rect(0, 0, status.getWidth(), status.getHeight())));
         pick.setEnabled(!busy);
+        if (switchDisc != null) switchDisc.setEnabled(!busy);
         cards.setEnabled(!busy);
+        pickRu.setEnabled(!busy);
+        downloadRu.setEnabled(ready && !busy);
         if (!pal) {
-            pickRu.setEnabled(!busy);
-            downloadRu.setEnabled(ready && !busy);
             downloadHd.setEnabled(!busy);
             pickHd.setEnabled(!busy);
-            hd.setEnabled(!busy && HdPack.installed(getFilesDir()));
+            hd.setEnabled(!busy && HdPack.installed(home));
         }
         play.setEnabled(ready && !busy);
         play.setAlpha(play.isEnabled() ? 1f : .45f);
@@ -348,19 +371,21 @@ public class MainActivity extends Activity {
 
     private void prepare(Uri source, int request, String token) {
         boolean textures = request == PICK_HD, language = request == PICK_RU;
-        boolean update = language && prefs.contains("gameLanguage");
+        boolean selecting = request == PICK_DISC || request == SWITCH_DISC;
+        boolean update = language && prefs.contains(gameKey);
         busy = true;
         progress.setIndeterminate(true);
         String checking = language ? "Проверка перевода…" : textures ? "Проверка и установка текстур…" :
                 source == null ? "Проверка диска…" : "Копирование и проверка диска…";
         show(token != null ? "Загрузка с GitHub…" : checking);
         new Thread(() -> {
-            File stage = new File(getFilesDir(), language ? "ru.zip.part" : textures ? "textures.zip.part" : "game.part");
+            File stage = new File(home, language ? "ru.zip.part" : textures ? "textures.zip.part" : "game.part");
             String message;
             boolean ok = false;
+            boolean next = request == SWITCH_DISC ? !pal : pal;
             try {
                 if (token != null) {
-                    ModRelease mod = language ? ModRelease.RU : ModRelease.HD;
+                    ModRelease mod = language ? translation : ModRelease.HD;
                     mod.download(stage, token, percent -> {
                         if (isFinishing() || isDestroyed()) return false;
                         runOnUiThread(() -> {
@@ -377,12 +402,12 @@ public class MainActivity extends Activity {
                 if (language) {
                     if (token == null) copy(source, stage, RussianPack.LIMIT, null);
                     File local = stage;
-                    if (RussianPatch.isPatch(stage)) {
+                    if (RussianPatch.isPatch(stage, pal)) {
                         if (!ready) throw new IOException("Сначала выберите ISO или CISO.");
-                        local = RussianPatch.apply(disc, stage, getCacheDir());
+                        local = RussianPatch.apply(disc, stage, getCacheDir(), pal);
                     }
                     try {
-                        RussianPack.install(new File(getFilesDir(), "ru"), local);
+                        RussianPack.install(new File(home, "ru"), local, pal);
                     } finally {
                         if (local != stage) local.delete();
                     }
@@ -395,37 +420,44 @@ public class MainActivity extends Activity {
                         copy(source, stage, HdPack.LIMIT, hash);
                         checksum = DiscImage.hex(hash.digest());
                     }
-                    HdPack.install(getFilesDir(), stage);
+                    HdPack.install(home, stage);
                     message = "Текстуры установлены. SHA-256 архива\n" + checksum;
                 } else {
                     if (source != null) {
                         copy(source, stage, 1500L << 20, null);
-                        DiscImage.verify(stage, pal);
-                        Files.move(stage.toPath(), disc.toPath(), StandardCopyOption.ATOMIC_MOVE);
+                        next = library.install(stage);
                     } else {
-                        DiscImage.verify(disc, pal);
+                        DiscImage.verify(library.disc(next), next);
                     }
-                    message = pal ? "GS9P6S  ·  Европа  ·  main.dol проверен" : "GS9E6S  ·  США  ·  main.dol проверен";
+                    message = next ? "GS9P6S  ·  Европа  ·  main.dol проверен" : "GS9E6S  ·  США  ·  main.dol проверен";
                 }
                 ok = true;
             } catch (IOException | RuntimeException e) {
                 message = (language ? "Не удалось установить перевод. " :
                         textures ? "Не удалось установить текстуры. " : "Не удалось открыть диск. ")
-                        + e.getMessage() + (request == PICK_DISC && ready ? " Прежний образ сохранён." : "");
+                        + e.getMessage() + (selecting && ready ? " Прежний образ сохранён." : "");
             } finally {
                 stage.delete();
             }
             final String result = message;
             final boolean valid = ok;
+            final boolean region = next;
             runOnUiThread(() -> {
                 busy = false;
                 if (valid && textures) {
                     hd.setChecked(true);
                     layout();
                 }
-                if (valid && request == PICK_DISC) ready = true;
+                if (valid && selecting) {
+                    ready = true;
+                    launcher.edit().putBoolean("pal", region).apply();
+                    if (region != pal) {
+                        selectRegion(region);
+                        layout();
+                    }
+                }
                 if (valid && language) {
-                    if (!update) prefs.edit().putInt("gameLanguage", 2).apply();
+                    if (!update) prefs.edit().putInt(gameKey, UiText.gameLanguages(pal, true).length).apply();
                     layout();
                 }
                 show(result);

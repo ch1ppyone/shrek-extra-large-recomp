@@ -12,7 +12,8 @@ import ru_patch
 REPO = "ch1ppyone/shrek-extra-large-recomp"
 TAG = "mods-v0.1.0-alpha.1"
 PACKS = {
-    "ru": ("Shrek-RU-patch.zip", 5023717, ru_patch.PATCH_SHA256),
+    "ru": ("Shrek-RU-patch.zip", 4945848, ru_patch.PATCH_SHA256),
+    "ru-pal": ("Shrek-RU-PAL-patch.zip", 4965353, ru_patch.PAL_PATCH_SHA256),
     "hd": ("Shrek-HD-4x.zip", 215228438, "64b506c0215ec2e5e7c20735b3f0a01416c03bca11ef8af126d24c38b103f9e0"),
 }
 AUTH = "Для приватного релиза установите GitHub CLI и выполните gh auth login с доступом к репозиторию."
@@ -76,8 +77,10 @@ def receipt(home, kind):
     return home / ("mods/ru.github" if kind == "ru" else "hd/github")
 
 
-def pending(home):
-    for kind, (_, _, expected) in PACKS.items():
+def pending(home, disc_id=library.USA):
+    home = library.region_home(home, disc_id)
+    for kind in (("ru",) if disc_id == library.PAL else ("ru", "hd")):
+        expected = PACKS["ru-pal" if disc_id == library.PAL else kind][2]
         marker = receipt(home, kind)
         if marker.is_file() and marker.read_bytes() != expected.encode():
             if kind == "ru" and not (home / "mods/ru/manifest.txt").is_file():
@@ -88,14 +91,16 @@ def pending(home):
 
 
 def install(home: Path, image: Path, kind: str):
-    if kind == "ru":
-        library.verify_image(image)
+    disc_id = library.verify_image(image)
+    if disc_id == library.PAL and kind != "ru":
+        raise ValueError(library.HD_USA)
+    asset = "ru-pal" if disc_id == library.PAL else kind
     with tempfile.TemporaryDirectory(dir=home) as scratch:
-        archive = download(kind, Path(scratch))
+        archive = download(asset, Path(scratch))
         if kind == "ru":
             ru_patch.install_ru_patch(home, image, archive)
         else:
             library.install_hd(home, archive)
-        digest = PACKS[kind][2]
-        library.write_file(receipt(home, kind), digest.encode())
+        digest = PACKS[asset][2]
+        library.write_file(receipt(library.region_home(home, disc_id), kind), digest.encode())
         print(archive.name, "SHA-256", digest, flush=True)

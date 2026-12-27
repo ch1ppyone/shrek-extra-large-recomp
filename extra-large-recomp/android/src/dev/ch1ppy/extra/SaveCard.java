@@ -19,9 +19,10 @@ final class SaveCard implements AutoCloseable {
     private final FileChannel lock;
     final File card;
 
-    SaveCard(File files, int slot) throws IOException {
-        card = new File(files, "saves/slot" + slot + "/memcard_a.raw");
-        lock = FileChannel.open(new File(files, "card.lock").toPath(),
+    // A single app-wide lock also blocks a quick relaunch into the other regional process.
+    SaveCard(File root, File home, int slot) throws IOException {
+        card = new File(home, "saves/slot" + slot + "/memcard_a.raw");
+        lock = FileChannel.open(new File(root, "card.lock").toPath(),
                 StandardOpenOption.CREATE, StandardOpenOption.WRITE);
         try {
             if (lock.tryLock() != null) return;
@@ -72,7 +73,7 @@ final class SaveCard implements AutoCloseable {
         String slots = "A\u00c0B\u00c1\u00c4E'\u00df\u00c7\u00c8\u00c9K\u00caMHO\u00d1PCTY\u00d3X\u00d6"
                 + "\u00d9\u00da\u00db\u00dc\u0091\u00c5$\u00a1\u00bf-.! ";
         for (int p = start; p < start + 127 * 64; p += 64) {
-            if (b.getInt(p) != 0x47533945 || b.getShort(p+4) != 0x3653 ||
+            if ((b.getInt(p) != 0x47533945 && b.getInt(p) != 0x47533950) || b.getShort(p+4) != 0x3653 ||
                 b.getShort(p+56) != 1 || b.getInt(p+60) != 0) continue;
             int base = b.getShort(p+54) * 8192;
             if (base < 5*8192 || base >= data.length) continue;

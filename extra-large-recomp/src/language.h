@@ -1,6 +1,12 @@
 #pragma once
 #include <stdint.h>
 
+#ifdef SHREK_PAL
+inline constexpr bool shrek_pal = true;
+#else
+inline constexpr bool shrek_pal = false;
+#endif
+
 // Menu glyph slots, not a string encoding. The guest draws and stores the same byte.
 inline constexpr uint8_t shrek_ru_alphabet[] = {
     0x41,0xc0,0x42,0xc1,0xc4,0x45,0x27,0xdf,0xc7,0xc8,0xc9,0x4b, // АБВГДЕЁЖЗИЙК

@@ -6,6 +6,9 @@
 // listed disc paths through the FST that boot_load placed in guest memory.
 void mods_init();
 
+// Resume disc reads for the rest of the session, including DOL reloads.
+void mods_disable();
+
 // True only if a file from the named mod directory was opened for replacement.
 bool mods_has_file(const char* name, const char* path);
 

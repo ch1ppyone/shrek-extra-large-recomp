@@ -1,9 +1,14 @@
 """English text for the Russian desktop UI. Game text is selected independently."""
 TEXT = {
+    "Выберите ZIP или 7z с одним образом ISO или CISO без пароля.": "Choose a ZIP or 7z containing one ISO or CISO image, without a password.",
+    "Для импорта 7z установите 7-Zip или bsdtar.": "Install 7-Zip or bsdtar to import 7z archives.",
+    "Недостаточно места для распаковки образа.": "Not enough space to unpack the disc image.",
+    "Небезопасный путь импорта образа.": "Unsafe disc import path.",
     "Карта заполнена. Выберите другой слот.": "Card full. Choose another slot.",
     "Игра": "Game", "Графика": "Graphics", "Управление": "Controls",
     "Сохранения": "Saves", "Журнал": "Log",
     "Диск с игрой": "Game disc",
+    "Открыть США": "Switch to USA", "Открыть Европу": "Switch to Europe",
     "Выбрать образ…": "Browse…", "Собрать игру": "Build game",
     "Пересобрать": "Rebuild", "Язык и звук": "Language & audio",
     "Звук 5.1 из стерео": "5.1 from stereo",
@@ -17,8 +22,8 @@ TEXT = {
     "В папке перевода есть посторонние файлы.": "The translation folder contains unrelated files.",
     "Перевод частичный. Оригинальная озвучка сохранена.": "Partial translation. Original voices are preserved.",
     "Оригинальные текст и озвучка.": "Original game text and audio.",
-    "Пять языков диска PAL. Русский перевод и HD-текстуры доступны только для USA.":
-        "Five languages on the PAL disc. The Russian translation and HD textures require the US disc.",
+    "На диске пять языков. Нажмите «Скачать RU с GitHub», чтобы добавить русский.":
+        "Five languages on disc. Select Get RU from GitHub to add Russian.",
     "Пакет HD-текстур предназначен только для диска USA.": "The HD texture pack requires the US disc.",
     "Масштаб рендера": "Render scale", "Полный экран": "Fullscreen",
     "Широкий обзор 16:9": "Widescreen 16:9",
@@ -34,6 +39,7 @@ TEXT = {
     "Резервные копии": "Backups before launch", "Восстановить": "Restore",
     "Выберите карту внизу окна. При первом запуске пустая карта создастся автоматически.": "Choose a card below. A blank card will be created on first launch.",
     "Скопировать журнал": "Copy log", "Карта": "Card", "▶   Играть": "▶   Play",
+    "Выберите или перетащите образ игры, ZIP или 7z.": "Select or drop a game image, ZIP or 7z here.",
     "Выберите свой образ ISO, CISO, RVZ или WIA.": "Choose your own ISO, CISO, RVZ or WIA image.",
     "Распаковка и проверка диска…": "Converting and checking disc…",
     "Неверный размер или заголовок RVZ/WIA.": "Invalid RVZ/WIA header or size.",
@@ -45,7 +51,7 @@ TEXT = {
     "Для первой сборки нужны CMake, Ninja, компилятор и SDL2.": "The first build needs CMake, Ninja, a compiler and SDL2.",
     "Соберите игру": "Build the game to begin",
     "Готово к запуску": "Ready to play", "Выберите диск для начала": "Select a disc to begin",
-    "Выберите диск USA или PAL": "Select your US or PAL disc", "На диске": "On disk", "Новая карта": "New card",
+    "Выберите образ или архив с игрой": "Select a game image or archive", "На диске": "On disk", "Новая карта": "New card",
     "Замена карты": "Replace card", "Заменить выбранную карту? Текущая версия останется в резервных копиях.": "Replace this card? The current version will be backed up.",
     "Карта восстановлена": "Card restored", "Карта памяти": "Memory card", "Импорт карты": "Import card",
     "Экспорт карты": "Export card", "Карта экспортирована": "Card exported",
@@ -92,6 +98,6 @@ TEXT.update({
     "Истекло время загрузки мода.": "The mod download timed out.",
     "Размер или SHA-256 пакета не совпадает. Установка отменена.": "Size or SHA-256 mismatch. Installation cancelled.",
     "Выберите актуальный Shrek-RU-patch.zip без изменений.": "Choose the current, unmodified Shrek-RU-patch.zip.",
-    "Данные диска не совпадают с GS9E6S.": "The disc data does not match GS9E6S.",
+    "Патч не соответствует данным диска. Проверьте регион и образ.": "Patch and disc data do not match. Check the region and disc image.",
     "Не удалось точно восстановить перевод. Проверьте версию zlib.": "Could not reconstruct the translation. Check your zlib version.",
 })

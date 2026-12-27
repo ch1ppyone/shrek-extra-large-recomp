@@ -2,13 +2,32 @@ package dev.ch1ppy.extra;
 
 // Keep the original result across language changes, including error details and checksums.
 final class UiText {
+    static String[] gameLanguages(boolean pal, boolean installed) {
+        String[] choices = pal ? new String[]{"English", "Deutsch", "Français", "Español", "Italiano", "Русский"}
+                               : new String[]{"English", "Русский"};
+        return installed ? choices : java.util.Arrays.copyOf(choices, choices.length - 1);
+    }
+
+    // The Russian overlay modifies the English disc files.
+    static String palLanguage(int choice) {
+        switch (choice) {
+            case 2: return "de";
+            case 3: return "fr";
+            case 4: return "es";
+            case 5: return "it";
+            default: return "en";
+        }
+    }
+
     private static final String[][] MESSAGES = {
         {"Запуск игры…", "Starting game…"},
         {"Проверка перевода…", "Verifying translation…"},
         {"Загрузка с GitHub…", "Downloading from GitHub…"},
         {"Сначала выберите ISO или CISO.", "Choose an ISO or CISO first."},
         {"Выберите актуальный Shrek-RU-patch.zip без изменений.", "Choose the current, unmodified Shrek-RU-patch.zip."},
+        {"Выберите актуальный Shrek-RU-PAL-patch.zip без изменений.", "Choose the current, unmodified Shrek-RU-PAL-patch.zip."},
         {"Данные диска не совпадают с GS9E6S.", "Disc data does not match GS9E6S."},
+        {"Данные диска не совпадают с GS9P6S.", "Disc data does not match GS9P6S."},
         {"Не удалось точно восстановить перевод. Проверьте версию zlib.", "Could not reproduce the translation exactly. Check your zlib version."},
         {"Размер или SHA-256 файла релиза не совпадает.", "Release file size or SHA-256 mismatch."},
         {"Проверьте доступ к репозиторию и наличие релиза.", "Check repository access and release availability."},
@@ -21,8 +40,14 @@ final class UiText {
         {"Игра закрыта.", "Game closed."},
         {"Выберите свой образ диска США (GS9E6S). Копия займёт до 1,5 ГБ.", "Choose your US disc image (GS9E6S). The local copy uses up to 1.5 GB."},
         {"Выберите свой образ диска Европы (GS9P6S). Копия займёт до 1,5 ГБ.", "Choose your European disc image (GS9P6S). The local copy uses up to 1.5 GB."},
+        {"Выберите ISO или CISO версии GS9E6S или GS9P6S.", "Choose a USA (GS9E6S) or European (GS9P6S) ISO or CISO."},
+        {"В APK отсутствуют библиотеки игры.", "This APK has no game libraries."},
+        {"В этом APK есть только США. Установите сборку с поддержкой Европы (GS9P6S).", "This APK supports USA only. Install a build with European (GS9P6S) support."},
+        {"В этом APK есть только Европа. Установите сборку с поддержкой США (GS9E6S).", "This APK supports Europe only. Install a build with USA (GS9E6S) support."},
+        {"Дождитесь завершения предыдущей игры.", "Wait for the previous game session to close."},
         {"Игра завершилась неожиданно. Проверьте карту памяти и поддержку OpenGL ES 3.0.", "The game closed unexpectedly. Check the memory card and OpenGL ES 3.0 support."},
         {"Не удалось загрузить libshrek.so. ", "Could not load libshrek.so. "},
+        {"Не удалось загрузить libshrek_pal.so. ", "Could not load libshrek_pal.so. "},
         {"В этом слоте ещё нет карты.", "This slot does not have a card yet."},
         {"В этом слоте ещё нет резервных копий.", "This slot does not have any backups yet."},
         {"Проверка карты…", "Checking memory card…"},

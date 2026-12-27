@@ -19,17 +19,19 @@ import java.util.zip.ZipOutputStream;
 
 final class RussianPatch {
     static final long LIMIT = 8L << 20;
-    static final String PATCH_SHA256 = "b390fbd408b6ce83756e3c6fa1151f3d679a5e106bbba36b43c6a6b8db224926";
+    static final String PATCH_SHA256 = "42f9aba1fd6848bdfdf76a9a987b373f5605cff0df11c4a5478696f5f618fa7c";
+    static final String PAL_PATCH_SHA256 = "871f574712ab7d82c4edf277a75183cbbb1a084fe6d7b8425c85a419aa5b390d";
     private static final String FST_SHA256 = "ef95d5e1b895c4d4805edd7ab9cc46af7d8cb2ed61d6627c5a2a7c707adb9499";
+    private static final String PAL_FST_SHA256 = "da7fc45e53607a29474c3522b95214ee853feb05eac1ce4ed5f097eb558ead89";
     private static final String INVALID = "Выберите актуальный Shrek-RU-patch.zip без изменений.";
-    private static final String SOURCE = "Данные диска не совпадают с GS9E6S.";
+    private static final String PAL_INVALID = "Выберите актуальный Shrek-RU-PAL-patch.zip без изменений.";
     private static final String MISMATCH = "Не удалось точно восстановить перевод. Проверьте версию zlib.";
 
     private static byte[] hash(byte[] data) {
         return DiscImage.digest("SHA-256").digest(data);
     }
 
-    private static byte[] verifiedBytes(File patch) throws IOException {
+    private static byte[] verifiedBytes(File patch, boolean pal) throws IOException {
         long length = patch.length();
         if (length > LIMIT) return null;
         byte[] bytes = new byte[(int) length];
@@ -37,21 +39,21 @@ final class RussianPatch {
             in.readFully(bytes);
             if (in.read() != -1) return null;
         }
-        return PATCH_SHA256.equals(DiscImage.hex(hash(bytes))) ? bytes : null;
+        return (pal ? PAL_PATCH_SHA256 : PATCH_SHA256).equals(DiscImage.hex(hash(bytes))) ? bytes : null;
     }
 
-    static boolean isPatch(File patch) throws IOException {
-        return verifiedBytes(patch) != null;
+    static boolean isPatch(File patch, boolean pal) throws IOException {
+        return verifiedBytes(patch, pal) != null;
     }
 
     // Delta lengths and offsets come from the pinned ZIP. Verify the disc bytes
     // before using any of the directory fields in the original LMP.
-    private static byte[] rebuild(DiscImage disc, DataInputStream delta) throws IOException {
+    private static byte[] rebuild(DiscImage disc, DataInputStream delta, String sourceError) throws IOException {
         ByteBuffer raw = disc.read(delta.readInt(), delta.readInt());
         byte[] before = new byte[32], after = new byte[32];
         delta.readFully(before);
         delta.readFully(after);
-        if (!Arrays.equals(hash(raw.array()), before)) throw new IOException(SOURCE);
+        if (!Arrays.equals(hash(raw.array()), before)) throw new IOException(sourceError);
         byte[] mask = new byte[64 * 1024];
         for (int i = delta.readInt(); i > 0; i--) {
             int field = delta.readInt(), start = delta.readInt(), end = delta.readInt(), length = delta.readInt();
@@ -63,12 +65,12 @@ final class RussianPatch {
                 int pos = 0;
                 while (!inflate.finished()) {
                     int n = inflate.inflate(data, pos, data.length - pos);
-                    if (n == 0 && !inflate.finished()) throw new IOException(SOURCE);
+                    if (n == 0 && !inflate.finished()) throw new IOException(sourceError);
                     pos += n;
                 }
-                if (pos != size) throw new IOException(SOURCE);
+                if (pos != size) throw new IOException(sourceError);
             } catch (DataFormatException e) {
-                throw new IOException(SOURCE, e);
+                throw new IOException(sourceError, e);
             } finally {
                 inflate.end();
             }
@@ -100,38 +102,35 @@ final class RussianPatch {
         return raw.array();
     }
 
-    private static void writePack(DiscImage disc, byte[] bytes, File file) throws IOException {
+    private static void writePack(DiscImage disc, byte[] bytes, File file, boolean pal) throws IOException {
         ByteBuffer range = disc.read(0x424, 8);
-        if (range.getInt() != 0x20440 || range.getInt() != 1088 ||
-                !FST_SHA256.equals(DiscImage.hex(hash(disc.read(0x20440, 1088).array()))))
-            throw new IOException(SOURCE);
+        int size = pal ? 2720 : 1088;
+        String sourceError = pal ? "Данные диска не совпадают с GS9P6S." : "Данные диска не совпадают с GS9E6S.";
+        if (range.getInt() != 0x20440 || range.getInt() != size ||
+                !(pal ? PAL_FST_SHA256 : FST_SHA256).equals(DiscImage.hex(hash(disc.read(0x20440, size).array()))))
+            throw new IOException(sourceError);
         try (ZipInputStream patch = new ZipInputStream(new ByteArrayInputStream(bytes));
              ZipOutputStream out = new ZipOutputStream(new BufferedOutputStream(Files.newOutputStream(file.toPath())))) {
             out.setLevel(1);
             DataInputStream delta = new DataInputStream(patch);
             for (ZipEntry entry; (entry = patch.getNextEntry()) != null; ) {
                 String name = entry.getName();
-                if (name.equals("cinema.bin")) {
-                    out.putNextEntry(new ZipEntry(name));
-                    byte[] buffer = new byte[64 * 1024];
-                    for (int n; (n = patch.read(buffer)) != -1; ) out.write(buffer, 0, n);
-                } else {
-                    out.putNextEntry(new ZipEntry(name.substring(0, name.length() - ".delta".length())));
-                    out.write(rebuild(disc, delta));
-                }
+                if (!name.endsWith(".lmp.delta")) throw new IOException(pal ? PAL_INVALID : INVALID);
+                out.putNextEntry(new ZipEntry(name.substring(0, name.length() - ".delta".length())));
+                out.write(rebuild(disc, delta, sourceError));
                 out.closeEntry();
             }
         }
     }
 
-    static File apply(File image, File patch, File tempDir) throws IOException {
-        byte[] bytes = verifiedBytes(patch);
-        if (bytes == null) throw new IOException(INVALID);
+    static File apply(File image, File patch, File tempDir, boolean pal) throws IOException {
+        byte[] bytes = verifiedBytes(patch, pal);
+        if (bytes == null) throw new IOException(pal ? PAL_INVALID : INVALID);
         File result = File.createTempFile("ru-", ".zip", tempDir);
         boolean complete = false;
         try {
             try (RandomAccessFile file = new RandomAccessFile(image, "r")) {
-                writePack(new DiscImage(file), bytes, result);
+                writePack(new DiscImage(file, pal), bytes, result, pal);
             }
             complete = true;
             return result;

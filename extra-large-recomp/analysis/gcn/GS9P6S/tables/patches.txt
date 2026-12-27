@@ -8,3 +8,100 @@
 8003FF3C guest_request_warm_boot();
 80004ACC guest_request_card_manager();
 80004AE0 guest_request_stage_reset();
+
+# GS9P6S Enter_Name_Screen. Keep the 3 rows, native font, menu sounds,
+# action buttons (3*cols + 0/1/2), validation and the 13-byte limit.
+802027C4 extern const uint8_t *shrek_keys(void); c->r[9] = shrek_keys() ? 38 : 29;
+80202878 c->r[0] = c->lr; extern const uint8_t *shrek_keys(void); const uint8_t *keys = shrek_keys(); const int cols = keys ? 12 : 9;
+80202BD8 c->cr[0] = CMPS((int32_t)c->r[0], 3*cols + 2);
+80202D3C c->r[0] = keys ? keys[c->r[30]] : LD8(c->r[9] + c->r[30]);
+80202D64 c->cr[0] = CMPS(c->r[30] % cols, 0);
+# At 32 px the outer keys stay clear of both touchscreen controls at 16:10.
+80202DA0 c->r[7] = keys ? 32 * (c->r[30] % cols) - 186 : c->r[18];
+80202DB4 c->r[0] = keys ? 0 : LD8(c->r[9] + c->r[30]);
+80202DD0 c->cr[0] = CMPS((int32_t)c->r[30], 3*cols - 1);
+80202DF4 c->r[9] ^= 3*cols;
+80202E18 c->r[7] = keys ? -188 : -252;
+80202E3C c->r[9] ^= 3*cols + 1;
+80202E78 c->r[9] ^= 3*cols + 2;
+80202E90 c->r[7] = keys ? 146 : 188;
+
+# Up, down, left, right. Preserve the wrap within a row and the OK shortcut.
+80202F54 c->r[0] = c->lr; extern const uint8_t *shrek_keys(void); const int cols = shrek_keys() ? 12 : 9;
+80202F64 c->cr[0] = CMPS((int32_t)c->r[0], 3*cols - 1);
+80202F6C c->r[0] = 3*cols - 1;
+80202F84 c->xer_ca = c->r[0] >= (uint32_t)cols; c->r[0] -= cols; SET_CR0(c->r[0]);
+80202FB0 c->r[0] = c->lr; extern const uint8_t *shrek_keys(void); const int cols = shrek_keys() ? 12 : 9;
+80202FC0 c->cr[0] = CMPU(c->r[9], 2*cols - 1);
+80202FC8 c->r[0] = c->r[9] + cols;
+80202FE0 c->r[0] = c->r[9] - 2*cols;
+80202FE4 c->cr[0] = CMPU(c->r[0], cols - 1);
+80202FEC c->r[0] = 3*cols + 2;
+80203014 c->r[0] = c->lr; extern const uint8_t *shrek_keys(void); const int cols = shrek_keys() ? 12 : 9;
+8020303C c->cr[0] = CMPS((int32_t)c->r[0], 3*cols - 1);
+80203044 c->r[0] = 3*cols + 2;
+80203074 c->cr[0] = CMPS(c->r[10] % cols, 0);
+8020307C c->r[0] = c->r[10] + cols - 1;
+8020309C c->r[0] = c->lr; extern const uint8_t *shrek_keys(void); const int cols = shrek_keys() ? 12 : 9;
+802030C4 c->cr[0] = CMPS((int32_t)c->r[10], 3*cols + 2);
+802030C8 c->r[0] = 3*cols;
+802030F0 c->cr[0] = CMPS(c->r[10] % cols, 0);
+802030F8 c->r[0] = c->r[8] - (cols - 1);
+
+# Use exactly the glyph drawn above. The original DOL string has no spare bytes.
+802031C4 c->r[0] = c->lr; extern const uint8_t *shrek_keys(void); const uint8_t *keys = shrek_keys(); const int count = keys ? 36 : 27;
+80203298 c->cr[0] = CMPU(c->r[0], count - 1);
+802032CC c->r[0] = keys ? keys[c->r[11]] : LD8(c->r[8] + c->r[11]);
+802032DC c->r[0] = keys ? keys[c->r[9]] : LD8(c->r[11] + c->r[9]);
+8020332C c->cr[0] = CMPS((int32_t)c->r[9], count);
+8020338C c->cr[0] = CMPS((int32_t)c->r[9], count + 1);
+802033FC c->cr[0] = CMPS((int32_t)c->r[9], count + 2);
+8020347C c->r[0] = count + 2;
+
+# Run after disc load at __start, including a guest warm boot. A PAL card's
+# first comment has been copied at 8001195C. OSInitFont is optional for DVD.
+80003100 { extern void shrek_ru_boot(uint8_t*); shrek_ru_boot(GCN_MEM); } c->r[1] = 0x80480000u;
+8001195C { extern void shrek_ru_card(uint8_t*); shrek_ru_card(GCN_MEM); } c->r[30] = 0x80390000u;
+8003E65C { extern int shrek_ru_font(uint8_t*, uint32_t, uint32_t); if (shrek_ru_font(GCN_MEM, c->r[3], c->r[13])) { c->r[3] = 1; RET(); } } c->r[0] = c->lr;
+
+# Menu_Font_Node keeps 12 x 256 bytes at sp+16. Pack RU lines with one NUL
+# per original LF and reserve the last byte for the final terminator.
+801FCA44 extern const uint8_t *shrek_keys(void); const int packed_ru = shrek_keys() != 0; c->r[29] = packed_ru && (int32_t)c->r[3] > 3071 ? 3071u : c->r[3];
+801FCAB8 c->r[31] = packed_ru ? c->r[30] + 1 : c->r[31] + 256;
+801FCAD8 c->r[0] = packed_ru ? c->r[30] - c->r[28] : ROTL(c->r[22], 8) & 0xFFFFFF00u;
+801FCC8C if (packed_ru) { while (LD8(c->r[31])) ++c->r[31]; ++c->r[31]; } else { c->r[31] += 256; }
+
+# Keep the RU message in the tail of its 16-byte guest string binding. The
+# binding owns the storage, so restore the static pointer when the UI dies.
+8009EA54 extern const uint8_t *shrek_keys(void); const int hud_ru = shrek_keys() != 0; c->r[3] = hud_ru ? 0x410u : 0x10u;
+8009EA60 c->r[4] = c->r[13] - 30840u; if (hud_ru && c->r[3]) { ST32(c->r[4], c->r[3]+16u); ST8(c->r[3]+16u, 0); }
+8009EB08 ST32(c->r[13]-30836u,c->r[0]); extern const uint8_t *shrek_keys(void); if (shrek_keys()) ST32(c->r[13]-30840u,0x8039B94Cu);
+8009EB7C { extern int shrek_ru_hud(uint8_t*,uint32_t,uint32_t,int32_t,int32_t); c->lr=0x8009EB80u; if (!shrek_ru_hud(GCN_MEM,LD32(c->r[13]-30840u),c->r[4],0,0)) fn_8002FE84(c); }
+
+# Format ID 31 directly in the same buffer, bypassing the 256-byte stack copy.
+80244394 { extern int shrek_ru_hud(uint8_t*,uint32_t,uint32_t,int32_t,int32_t); c->lr=0x80244398u; if (!shrek_ru_hud(GCN_MEM,LD32(c->r[13]-30840u),c->r[5],(int32_t)c->r[6],(int32_t)c->r[7])) fn_8002F888(c); }
+80244398 { extern const uint8_t *shrek_keys(void); c->r[3] = shrek_keys() ? LD32(c->r[13]-30840u) : c->r[1]+8u; }
+
+# PAL Language_Screen. The first five slots keep the game's order.
+# Initialise both the visible cursor and the selected_language binding.
+802053C4 { extern const uint8_t *shrek_keys(void); c->r[11] = shrek_keys() ? 5 : LD32(c->r[13]-31168u); }
+80241930 { extern const uint8_t *shrek_keys(void); if (shrek_keys()) ST32(c->r[30]+12u,5); } c->r[3] = LD32(c->r[30]+4u);
+
+# Extra 16 bytes at sp+64 for one NUL-terminated display name. GPR save
+# offsets stay unchanged. Keep the saved link register above the new frame.
+802054D8 extern const uint8_t *shrek_keys(void); const int rows = shrek_keys() ? 6 : 5; const uint32_t frame = rows == 6 ? 80 : 64; ST32(c->r[1]-frame,c->r[1]); c->r[1] -= frame;
+802054E4 ST32(c->r[1]+frame+4,c->r[0]);
+802055FC c->r[27] = rows == 6 ? -182 : -162;
+80205638 { extern uint32_t shrek_pal_label(uint32_t,uint32_t,uint32_t); c->r[6] = shrek_pal_label(c->r[30],c->r[28],c->r[1]+64); }
+80205668 c->r[27] += rows == 6 ? 60 : 65;
+8020566C c->cr[0] = CMPS((int32_t)c->r[30],rows);
+80205674 c->r[0] = LD32(c->r[1]+frame+4);
+80205680 c->r[1] += frame;
+80205718 extern const uint8_t *shrek_keys(void); const int last = shrek_keys() ? 5 : 4; c->cr[0] = CMPS((int32_t)c->r[9],last);
+80205724 c->r[0] = last;
+
+# When selecting an original language from the RU menu, reload the unmodified
+# font once. Enter Language_Menu directly and confirm the saved row once.
+800971D4 { extern int shrek_pal_resume(void); if (shrek_pal_resume()) { c->lr=0x8009723Cu; fn_80096F60(c); c->r[31]=c->r[3]; goto L_80097348; } } c->r[4] = 1;
+80241A20 { extern int shrek_pal_resume(void); c->r[0] = shrek_pal_resume() ? 1 : LD32(c->r[3]+8); }
+80241A2C { extern uint32_t shrek_pal_choose(uint32_t); c->r[11] = shrek_pal_choose(LD32(c->r[3]+12)); }

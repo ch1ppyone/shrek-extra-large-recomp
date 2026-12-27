@@ -33,7 +33,8 @@ public class CheckCard {
             for (int offset : invalid) data[offset] ^= 1;
             reject(data);
         }
-        try (SaveCard save = new SaveCard(root, 1)) {
+        File pal = new File(root, "GS9P6S");
+        try (SaveCard save = new SaveCard(root, root, 1)) {
             save.backup();
             save.replace(initial);
             save.backup();
@@ -55,13 +56,20 @@ public class CheckCard {
                 throw new AssertionError("Replaced without a valid backup");
             } catch (IOException expected) {}
             assert Arrays.equals(SaveCard.read(save.card), initial);
-            try (SaveCard other = new SaveCard(root, 1)) {
+            try (SaveCard other = new SaveCard(root, pal, 1)) {
                 throw new AssertionError("Concurrent access");
             } catch (IOException expected) {}
         }
-        try (SaveCard other = new SaveCard(root, 2)) {
+        try (SaveCard other = new SaveCard(root, root, 2)) {
             assert !other.card.exists();
         }
-        System.out.println("PASS size, checksums, backup, restore, failed backup, lock, independent slots");
+        try (SaveCard other = new SaveCard(root, pal, 1)) {
+            assert !other.card.exists();
+            other.replace(initial);
+            other.backup();
+            assert SaveCard.history(pal, 1).listFiles().length == 1;
+            assert SaveCard.history(root, 1).listFiles().length == 2;
+        }
+        System.out.println("PASS size, checksums, backup, restore, failed backup, global lock, independent slots and regions");
     }
 }
