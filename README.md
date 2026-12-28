@@ -6,8 +6,8 @@
 
 **Play the GameCube adventure on Windows, macOS, Linux and Android using your own USA or European disc.**
 
-[![Launcher 0.2.0 alpha 2](https://img.shields.io/badge/launcher-0.2.0_alpha_2-1267cf?style=flat-square&logo=github)](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/launcher-v0.2.0-alpha.2)
-[![Mods](https://img.shields.io/badge/mods-alpha%201-8d591e?style=flat-square&logo=github)](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/mods-v0.1.0-alpha.1)
+[![Release 1.0.0](https://img.shields.io/badge/release-v1.0.0-1267cf?style=flat-square&logo=github)](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/v1.0.0)
+[![Mods](https://img.shields.io/badge/mods-optional-8d591e?style=flat-square)](#optional-mods)
 [![GameCube USA and Europe](https://img.shields.io/badge/GameCube-USA%20%2B%20Europe-343943?style=flat-square)](docs/BUILD.md#disc-formats)
 [![AI-assisted](https://img.shields.io/badge/AI--assisted-7950f2?style=flat-square)](#ai-usage--contribution-policy)
 
@@ -15,11 +15,11 @@
 [![4× HD textures for USA](https://img.shields.io/badge/HD_textures-4%C3%97_USA-007a82?style=flat-square)](#optional-mods)
 [![Russian text for both regions](https://img.shields.io/badge/Russian_text-USA%20%2B%20Europe-417047?style=flat-square)](#optional-mods)
 
-[Downloads](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/launcher-v0.2.0-alpha.2) · [Quick start](#quick-start) · [Platforms](#supported-platforms) · [Launcher](#launcher) · [Mods](#optional-mods) · [Controls and saves](#controls-and-saves) · [Build guide](docs/BUILD.md) · [AI policy](#ai-usage--contribution-policy)
+[Downloads](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/v1.0.0) · [Quick start](#quick-start) · [Platforms](#supported-platforms) · [Launcher](#launcher) · [Mods](#optional-mods) · [Controls and saves](#controls-and-saves) · [Build guide](docs/BUILD.md) · [AI policy](#ai-usage--contribution-policy)
 
 </div>
 
-> **Bring your own game.** Use your own GameCube copy of *Shrek Extra Large*, either USA (`GS9E6S`) or Europe (`GS9P6S`). This repository includes the launcher, port and build tools. Your computer compiles the game locally. Keep your image, generated game code and resulting binaries private.
+> **Bring your own game.** Use your own GameCube copy of *Shrek Extra Large*, either USA (`GS9E6S`) or Europe (`GS9P6S`). This repository includes the launcher, port and build tools. On desktop, your computer compiles the game locally. Android imports data from your disc. Keep your disc image and locally generated game files private.
 
 > **AI-assisted development:** This project was developed with extensive assistance from AI coding tools, including OpenAI Codex.
 >
@@ -29,28 +29,26 @@
 
 ### Windows 10 and 11 x64
 
-1. Download **Shrek-Extra-Large-Launcher-x64.exe** from the [Windows launcher prerelease](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/launcher-v0.2.0-alpha.2). Run it and leave **Open the launcher** checked.
+1. Download **Shrek-Extra-Large-Launcher-x64.exe** from the [Windows release](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/v1.0.0). Run it and leave **Open the launcher** checked.
 2. Drop your USA or European game image into the window. An ISO, CISO, RVZ, WIA or an unencrypted ZIP or 7z with one ISO or CISO works. Keep a directly selected ISO or CISO available for play.
 3. Wait for the first local build, then press **Play**. English is the default. The other disc works in the same launcher and gets its own saves.
 
-The installer includes the build tools and runs under your Windows account. You can install, build and play offline. The preview is unsigned. Compare the file's SHA-256 with the value on the release page before running it.
+The installer includes the build tools and runs under your Windows account. You can install, build and play offline. The installer is unsigned. Compare the file's SHA-256 with the value on the release page before running it.
 
 ### Android 9+ · ARM64
 
-1. Install **Shrek-Extra-Large-Android-arm64-debug.apk** from the [same prerelease](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/launcher-v0.2.0-alpha.2). This private test build includes native code for both regions and requires your own disc image.
+1. Install **Shrek-Extra-Large-Android-arm64.apk** from the [same release](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/v1.0.0). The signed APK includes native code for both regions and requires your own disc image.
 2. Tap **Choose ISO or CISO**, select the disc and press **Play**. You can import the other region later.
 3. For an unobstructed view, choose **Aspect ratio → 4:3 · side controls**. The game stays centred between two touch panels. On narrower screens it scales down to leave room for both hands.
 
 ### From source on desktop
 
-1. Download the [source ZIP](https://github.com/ch1ppyone/shrek-extra-large-recomp/archive/refs/heads/main.zip) or clone this repository. Extract the entire folder to a writable location.
+1. Download the [source ZIP](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/download/v1.0.0/Shrek-Extra-Large-Source.zip) or clone this repository. Extract the entire folder to a writable location.
 2. Install the [build requirements for your system](docs/BUILD.md). Run `sh Start.sh` in the extracted folder on macOS or Linux. On Windows, open **Start.cmd**.
 3. Drop your ISO or CISO onto the launcher, or select **Browse**. A ZIP or 7z containing one disc also works on [supported systems](docs/BUILD.md#disc-formats). The launcher identifies the disc, checks its executable and builds the game on first use.
 4. Press **Play**. The first memory card is ready to use. English is the default for both the launcher and the game. Change them independently.
 
-The [mod prerelease](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/mods-v0.1.0-alpha.1) offers optional language and graphics packs. The launcher selects the matching language patch. You can play offline once the game has been built.
-
-Updating an existing installation? Select **Game → Rebuild** once after updating the sources to enable the new button prompts. Your saves and installed mods stay in the same library.
+The [same release](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/v1.0.0) offers optional language and graphics packs. The launcher selects the matching language patch. You can play offline once the game has been built.
 
 ### RecompLauncher
 
@@ -93,16 +91,16 @@ Start with **4:3** for the original framing. On desktop, **16:9**, **16:10** and
 
 Choose **Get RU from GitHub** once per disc. The launcher picks the patch by disc ID. For an offline install, use **Shrek-RU-patch.zip** for USA or **Shrek-RU-PAL-patch.zip** for Europe. HD textures currently require the USA disc.
 
-On the European build, choose **Русский** in the launcher to add a sixth entry to the game's language screen. Confirm it for Russian text with English voices. Choosing one of the five original languages reloads the original menu font and the selected disc files. If you built the game before this update, choose **Rebuild** once.
+On the European build, choose **Русский** in the launcher to add a sixth entry to the game's language screen. Confirm it for Russian text with English voices. Choosing one of the five original languages reloads the original menu font and the selected disc files.
 
 | Mod | What changes | Install |
 | --- | --- | --- |
 | Russian text · 5 MB | Menus, the mission book, signs and system messages. The opening and ending books keep their original movie pages and voices. Translation coverage is still being checked. | **Game → Get RU from GitHub**, then choose **Русский** |
 | HD 4× · 215 MB | 526 texture replacements for the world, map, interface and effects, including separate opacity masks | **Graphics → Get HD from GitHub**, then enable **HD textures 4×** |
 
-For the private preview, desktop downloads use GitHub CLI. Run `gh auth login` with an account that has read access. Enable **Update GitHub mods when the launcher starts** to install newer verified packs when a launcher update changes the pinned version. Local ZIP imports stay under your control.
+The desktop launcher and Android app download mods directly from GitHub without signing in. Both check each file’s size and SHA-256 before installation. On desktop, enable **Update GitHub mods when the launcher starts** to install updated packs when a new launcher version changes the expected files.
 
-On Android, the download dialog accepts a read-only token for this repository. It is not saved. To avoid entering a token, download the matching [release files](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/mods-v0.1.0-alpha.1) yourself and use the ZIP import buttons.
+For offline installation, download the matching [release files](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/v1.0.0) yourself and use the ZIP import buttons.
 
 The RU patch rebuilds localized archives from your own disc. It leaves the image untouched and requires no system fonts. Only writing that appears in the original game is translated. Dialogue alone never triggers an extra subtitle.
 
@@ -134,7 +132,7 @@ Changing levels involves a **warm start**. The game passes 376 bytes of state ac
 
 - **Disc rejected** — Check the region and revision. A full GameCube ISO is 1,459,978,240 bytes. Use [the build guide](docs/BUILD.md#disc-formats) for compressed formats.
 - **The build stops** — Open **Log**, check the toolchain with the launcher’s `--check` option, then choose **Rebuild**.
-- **A mod fails verification** — Use the ZIP from the linked prerelease without repacking it. Check the original disc if the translation cannot be reconstructed.
+- **A mod fails verification** — Use the ZIP from the linked release without repacking it. Check the original disc if the translation cannot be reconstructed.
 - **Graphics glitches** — Return to 4:3 and GX filtering. Turn off interpolation, anti-aliasing, per-pixel lighting and HD textures. Re-enable options one at a time.
 
 ## AI Usage & Contribution Policy

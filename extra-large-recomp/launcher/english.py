@@ -96,8 +96,8 @@ TEXT.update({
     "Настроить геймпад…": "Configure gamepad…", "Геймпад SDL": "SDL gamepad",
     "Мёртвая зона левого стика": "Left stick dead zone", "Мёртвая зона камеры": "Camera dead zone",
     "Сбросить": "Reset", "Применить": "Apply", "Отмена": "Cancel",
-    "Для приватного релиза установите GitHub CLI и выполните gh auth login с доступом к репозиторию.":
-        "Install GitHub CLI and run gh auth login with access to the private repository.",
+    "Не удалось загрузить мод с GitHub. Проверьте соединение и повторите попытку.":
+        "Could not download the mod from GitHub. Check your connection and try again.",
     "Истекло время загрузки мода.": "The mod download timed out.",
     "Размер или SHA-256 пакета не совпадает. Установка отменена.": "Size or SHA-256 mismatch. Installation cancelled.",
     "Выберите актуальный Shrek-RU-patch.zip без изменений.": "Choose the current, unmodified Shrek-RU-patch.zip.",

@@ -46,6 +46,9 @@ __pycache__/
 *.key
 *.jks
 *.keystore
+*.p12
+*.pass
+*.pfx
 *.pem
 *.log
 *.ini

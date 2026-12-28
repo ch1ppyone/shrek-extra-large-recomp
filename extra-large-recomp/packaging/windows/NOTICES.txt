@@ -1,5 +1,5 @@
 Shrek Extra Large Recompiled
-This private preview builds the game locally from your own USA or European disc.
+The launcher builds the game locally from your own USA or European disc.
 Keep your game image and compiled game private. Game files and saves are stored
 separately from the launcher and survive uninstallation.
 

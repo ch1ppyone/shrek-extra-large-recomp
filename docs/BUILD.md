@@ -30,7 +30,7 @@ sh Start.sh
 
 ### Windows
 
-For offline play on x64, use the [installer](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/launcher-v0.2.0-alpha.2) and skip the source requirements. Setup writes to `%LOCALAPPDATA%\Programs\ShrekXL` and creates desktop and Start menu shortcuts. It leaves the system PATH unchanged. The separate `%LOCALAPPDATA%\ShrekExtraLarge` library contains the local builds, imported images, settings and memory cards. Removing the launcher from Windows Settings preserves the library. Reinstall under the same account to use those saves again.
+For offline play on x64, use the [installer](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/v1.0.0) and skip the source requirements. Setup writes to `%LOCALAPPDATA%\Programs\ShrekXL` and creates desktop and Start menu shortcuts. It leaves the system PATH unchanged. The separate `%LOCALAPPDATA%\ShrekExtraLarge` library contains the local builds, imported images, settings and memory cards. Removing the launcher from Windows Settings preserves the library. Reinstall under the same account to use those saves again.
 
 For a **source build**, follow the steps below.
 
@@ -96,7 +96,7 @@ Set `GCN_BOOK_PROMPTS` to `auto`, `keyboard`, `xbox`, `playstation`, `switch` or
 
 ## Android
 
-Use an ARM64 Android 9+ device with OpenGL ES 3.0 or later. For the [private dual-region APK](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/launcher-v0.2.0-alpha.2), go straight to the disc import step below.
+Use an ARM64 Android 9+ device with OpenGL ES 3.0 or later. For the [signed dual-region APK](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/v1.0.0), go straight to the disc import step below.
 
 To build on macOS or Linux, install JDK 17, Android SDK Platform 36, Build Tools 36.0.0, NDK 28.2.13676358, CMake, Ninja, Python, zip and unzip. Set **ANDROID_HOME** and **JAVA_HOME** to their installation directories.
 
@@ -104,11 +104,11 @@ To build on macOS or Linux, install JDK 17, Android SDK Platform 36, Build Tools
 sh extra-large-recomp/scripts/build-android.sh "/path/to/USA.iso" "/path/to/Europe.ciso"
 ```
 
-This builds one **workspace/builds/build/android-arm64/shrek-debug.apk** with one launcher icon. Either order works. If you have only one disc, omit the second argument. That APK can run only the region you built. The APK includes code built from your discs and is for personal use.
+The script prints the APK path under **workspace/builds/build/android-arm64**. Either order works. If you have only one disc, omit the second argument. That APK can run only the region you built. The APK includes code built from your discs and is for personal use.
 
 Install the APK and tap **Choose ISO or CISO**. The app verifies the disc and automatically switches to it. Import a second disc the same way. You can now switch between them without copying again. The game language, memory cards, backups and installed patches stay separate.
 
-Keep the debug key from the USA build directory to install updates over the original app. If you used the earlier standalone European app (`dev.ch1ppy.extra.pal`), export its RAW cards **before uninstalling it**. Import them after selecting your European disc in the combined app. Android keeps the old app's files private.
+For a signed build, set **SHREK_ANDROID_KEYSTORE** to your own keystore (alias `shrek`) and **SHREK_ANDROID_PASSWORD_FILE** to a private password file outside the repository. Pass `--release` before the disc paths. Keep the signing key for future updates. Export your memory cards before uninstalling the app.
 
 ## Checks
 

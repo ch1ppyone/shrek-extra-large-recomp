@@ -10,13 +10,9 @@ import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
-import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
-import android.view.WindowManager;
-import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.RadioButton;
@@ -179,25 +175,11 @@ public class MainActivity extends Activity {
         String verb = installed ? tr("Скачать обновление ", "Download update for ") : tr("Скачать ", "Download ");
         String title = verb + (request == PICK_RU ? "RU" : "HD 4×") + " · " +
                 Math.round(mod.size / 1000000.0) + tr(" МБ", " MB");
-        return button(title, v -> {
-            EditText input = new EditText(this);
-            input.setHint(tr("Токен GitHub для этой загрузки", "GitHub token for this download"));
-            input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-            input.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING | EditorInfo.IME_ACTION_DONE);
-            input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
-            input.setSaveEnabled(false);
-            AlertDialog dialog = new AlertDialog.Builder(this).setTitle(title)
-                    .setMessage(ModRelease.REPO + "\n" + ModRelease.TAG + "\n\n" +
-                            tr("Для закрытого релиза введите токен с правом чтения Contents только этого репозитория. Приложение не сохраняет токен.",
-                               "For a private release enter a token with read-only Contents access to this repository. The app does not save it."))
-                    .setView(input)
-                    .setNegativeButton(tr("Отмена", "Cancel"), null)
-                    .setPositiveButton(tr("Скачать", "Download"),
-                            (d, i) -> prepare(null, request, input.getText().toString().trim())).create();
-            dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-            dialog.setOnDismissListener(d -> input.getText().clear());
-            dialog.show();
-        });
+        return button(title, v -> new AlertDialog.Builder(this).setTitle(title)
+                .setMessage(ModRelease.REPO + " · " + ModRelease.TAG)
+                .setNegativeButton(tr("Отмена", "Cancel"), null)
+                .setPositiveButton(tr("Скачать", "Download"), (d, i) -> prepare(null, request))
+                .show());
     }
 
     private int dp(int size) { return Math.round(size * getResources().getDisplayMetrics().density); }
@@ -372,27 +354,24 @@ public class MainActivity extends Activity {
     }
 
     private void prepare(Uri source, int request) {
-        prepare(source, request, null);
-    }
-
-    private void prepare(Uri source, int request, String token) {
         boolean textures = request == PICK_HD, language = request == PICK_RU;
+        boolean download = source == null && (textures || language);
         boolean selecting = request == PICK_DISC || request == SWITCH_DISC;
         boolean update = language && prefs.contains(gameKey);
         busy = true;
         progress.setIndeterminate(true);
         String checking = language ? "Проверка перевода…" : textures ? "Проверка и установка текстур…" :
                 source == null ? "Проверка диска…" : "Копирование и проверка диска…";
-        show(token != null ? "Загрузка с GitHub…" : checking);
+        show(download ? "Загрузка с GitHub…" : checking);
         new Thread(() -> {
             File stage = new File(home, language ? "ru.zip.part" : textures ? "textures.zip.part" : "game.part");
             String message;
             boolean ok = false;
             boolean next = request == SWITCH_DISC ? !pal : pal;
             try {
-                if (token != null) {
+                if (download) {
                     ModRelease mod = language ? translation : ModRelease.HD;
-                    mod.download(stage, token, percent -> {
+                    mod.download(stage, percent -> {
                         if (isFinishing() || isDestroyed()) return false;
                         runOnUiThread(() -> {
                             progress.setIndeterminate(false);
@@ -406,7 +385,7 @@ public class MainActivity extends Activity {
                     });
                 }
                 if (language) {
-                    if (token == null) copy(source, stage, RussianPack.LIMIT, null);
+                    if (!download) copy(source, stage, RussianPack.LIMIT, null);
                     File local = stage;
                     if (RussianPatch.isPatch(stage, pal)) {
                         if (!ready) throw new IOException("Сначала выберите ISO или CISO.");
@@ -421,7 +400,7 @@ public class MainActivity extends Activity {
                             "Частичный перевод установлен. Выбран русский язык игры.";
                 } else if (textures) {
                     String checksum = ModRelease.HD.sha;
-                    if (token == null) {
+                    if (!download) {
                         MessageDigest hash = DiscImage.digest("SHA-256");
                         copy(source, stage, HdPack.LIMIT, hash);
                         checksum = DiscImage.hex(hash.digest());

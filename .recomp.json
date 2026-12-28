@@ -7,7 +7,7 @@
     {"region": "USA", "serial": "GS9E6S"},
     {"region": "Europe", "serial": "GS9P6S"}
   ],
-  "status": "in-progress",
+  "status": "released",
   "targets": ["Windows", "Linux", "macOS", "Android"],
   "toolchain": "gcn-recomp",
   "approach": "Static recompilation",

@@ -1,7 +1,18 @@
 #!/bin/sh
 set -eu
+version=1.0.0
+variant=debug
+if [ "${1:-}" = --release ]; then
+    shift
+    variant=release
+    key=${SHREK_ANDROID_KEYSTORE:?Provide the release keystore path}
+    password=${SHREK_ANDROID_PASSWORD_FILE:?Provide the keystore password file path}
+    [ -s "$key" ] && [ -s "$password" ] || { echo "Missing signing files." >&2; exit 1; }
+else
+    version="$version-debug"
+fi
 if [ "$#" -lt 1 ] || [ "$#" -gt 2 ] || { [ "$1" = --package-only ] && [ "$#" != 1 ]; }; then
-    echo "Usage: $0 <game.iso|game.ciso> [second-region.iso|second-region.ciso] | --package-only" >&2
+    echo "Usage: $0 [--release] (<game.iso|game.ciso> [second-region.iso|second-region.ciso] | --package-only)" >&2
     exit 2
 fi
 
@@ -47,7 +58,7 @@ javac --release 8 -encoding UTF-8 -classpath "$platform" -d "$stage/classes" \
 "$tools/d8" --min-api 28 --lib "$platform" --output "$stage" \
     "$stage"/classes/dev/ch1ppy/extra/*.class
 "$tools/aapt2" link -I "$platform" --manifest "$root/android/AndroidManifest.xml" \
-    --version-code 2 --version-name 0.2-debug -o "$stage/manifest.apk"
+    --version-code 3 --version-name "$version" -o "$stage/manifest.apk"
 unzip -p "$stage/manifest.apk" AndroidManifest.xml > "$stage/AndroidManifest.xml"
 host=$(uname -s | tr '[:upper:]' '[:lower:]')
 for lib in "$usa" "$pal"; do
@@ -58,16 +69,24 @@ done
 (cd "$stage" && zip -q -0 unsigned.apk AndroidManifest.xml classes.dex lib/arm64-v8a/*.so)
 "$tools/zipalign" -P 16 4 "$stage/unsigned.apk" "$stage/aligned.apk"
 
-key="$build/debug.keystore"
-if [ ! -f "$key" ]; then
-    (umask 077; keytool -genkeypair -keystore "$key" -alias androiddebugkey \
-        -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug" \
-        -storepass android -keypass android)
+if [ "$variant" = release ]; then
+    alias=shrek
+    pass="file:$password"
+else
+    key="$build/debug.keystore"
+    alias=androiddebugkey
+    pass=pass:android
+    if [ ! -f "$key" ]; then
+        (umask 077; keytool -genkeypair -keystore "$key" -alias "$alias" \
+            -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug" \
+            -storepass android -keypass android)
+    fi
 fi
-"$tools/apksigner" sign --ks "$key" --ks-key-alias androiddebugkey \
-    --ks-pass pass:android --key-pass pass:android --v1-signing-enabled false --v4-signing-enabled false \
+"$tools/apksigner" sign --ks "$key" --ks-key-alias "$alias" \
+    --ks-pass "$pass" --v1-signing-enabled false --v4-signing-enabled false \
     --out "$stage/signed.apk" "$stage/aligned.apk"
 "$tools/apksigner" verify "$stage/signed.apk"
 "$tools/zipalign" -c -P 16 4 "$stage/signed.apk"
-mv "$stage/signed.apk" "$build/shrek-debug.apk"
-echo "$build/shrek-debug.apk"
+output="$build/shrek-$variant.apk"
+mv "$stage/signed.apk" "$output"
+echo "$output"

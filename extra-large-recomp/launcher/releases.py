@@ -2,74 +2,89 @@
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 from pathlib import Path
-import shutil
-import subprocess
+from http.client import HTTPException
 import tempfile
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 import library
 import ru_patch
 
 REPO = "ch1ppyone/shrek-extra-large-recomp"
-TAG = "mods-v0.1.0-alpha.1"
+TAG = "v1.0.0"
 PACKS = {
     "ru": ("Shrek-RU-patch.zip", 4945848, ru_patch.PATCH_SHA256),
     "ru-pal": ("Shrek-RU-PAL-patch.zip", 4965353, ru_patch.PAL_PATCH_SHA256),
     "hd": ("Shrek-HD-4x.zip", 215228438, "64b506c0215ec2e5e7c20735b3f0a01416c03bca11ef8af126d24c38b103f9e0"),
 }
-AUTH = "Для приватного релиза установите GitHub CLI и выполните gh auth login с доступом к репозиторию."
+NETWORK = "Не удалось загрузить мод с GitHub. Проверьте соединение и повторите попытку."
 BAD = "Размер или SHA-256 пакета не совпадает. Установка отменена."
+STEP = 4 << 20
 
 
-def _large_asset(gh, name, size, archive):
-    # A single large transfer can exceed a proxy timeout. Read fixed-size ranges
-    # into separate files, then validate the assembled asset before extraction.
-    api = [gh, "api", "--hostname", "github.com"]
-    query = f'.assets[] | select(.name == "{name}" and .size == {size}) | .id'
-    asset = subprocess.check_output([*api, f"repos/{REPO}/releases/tags/{TAG}", "--jq", query],
-                                    timeout=30, stdin=subprocess.DEVNULL, text=True).strip()
-    if not asset.isdecimal():
+class _ReleaseRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target = urlsplit(newurl)
+        if target.scheme != "https" or target.netloc not in (
+                "github.com", "release-assets.githubusercontent.com",
+                "objects.githubusercontent.com", "github-releases.githubusercontent.com"):
+            raise ValueError(NETWORK)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _fetch(url, size, offset=None):
+    req = Request(url, headers={"Accept-Encoding": "identity"})
+    length = size
+    if offset is not None:
+        length = min(STEP, size - offset)
+        span = f"{offset}-{offset + length - 1}"
+        req.add_header("Range", "bytes=" + span)
+    try:
+        with build_opener(_ReleaseRedirect).open(req, timeout=60) as response:
+            if offset is None:
+                if response.status != 200:
+                    raise ValueError(BAD)
+            elif response.status != 206 or response.headers.get("Content-Range") != f"bytes {span}/{size}":
+                raise ValueError(BAD)
+            if response.headers.get("Content-Length") not in (None, str(length)):
+                raise ValueError(BAD)
+            data = response.read(length + 1)
+    except TimeoutError:
+        raise ValueError("Истекло время загрузки мода.") from None
+    except (OSError, HTTPException):
+        raise ValueError(NETWORK) from None
+    if len(data) != length:
         raise ValueError(BAD)
-    step = 4 << 20
+    return data
 
-    def part(offset):
-        path = archive.with_suffix(f".{offset}")
-        end = min(offset+step, size)
-        with path.open("xb") as file:
-            subprocess.run([*api, "-H", "Accept: application/octet-stream", "-H",
-                            f"Range: bytes={offset}-{end-1}", f"repos/{REPO}/releases/assets/{asset}"],
-                           stdout=file, stdin=subprocess.DEVNULL, check=True, timeout=300)
-        if path.stat().st_size != end-offset:
-            raise ValueError(BAD)
-        return path
 
-    with ThreadPoolExecutor(max_workers=8) as pool, archive.open("xb") as output:
-        for path in pool.map(part, range(0, size, step)):
-            with path.open("rb") as source:
-                shutil.copyfileobj(source, output)
-            path.unlink()
-            print(f"{name}   {output.tell()*100//size}%", flush=True)
+def _large_asset(url, size, output):
+    # Bound memory to one batch and keep byte order even if requests finish out of order.
+    offsets = range(0, size, STEP)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for i in range(0, len(offsets), 4):
+            for chunk in pool.map(lambda start: _fetch(url, size, start), offsets[i:i + 4]):
+                output.write(chunk)
+                print(f"{Path(output.name).name}   {output.tell()*100//size}%", flush=True)
 
 
 def download(kind, directory):
     name, size, expected = PACKS[kind]
-    gh = shutil.which("gh")
-    if not gh:
-        raise ValueError(AUTH)
-    # gh handles GitHub authentication and redirects. No token in settings, argv or logs.
-    try:
-        if size > 32 << 20:
-            _large_asset(gh, name, size, directory / name)
-        else:
-            subprocess.run([gh, "release", "download", TAG, "--repo", "github.com/" + REPO, "--pattern", name,
-                            "--dir", str(directory)], check=True, timeout=900, stdin=subprocess.DEVNULL)
-    except subprocess.CalledProcessError:
-        raise ValueError(AUTH) from None
-    except subprocess.TimeoutExpired:
-        raise ValueError("Истекло время загрузки мода.") from None
+    url = f"https://github.com/{REPO}/releases/download/{TAG}/{name}"
     archive = directory / name
-    with archive.open("rb") as stream:
-        if archive.stat().st_size != size or hashlib.file_digest(stream, "sha256").hexdigest() != expected:
-            raise ValueError(BAD)
+    output = archive.open("xb")
+    try:
+        with output:
+            if size > 32 << 20:
+                _large_asset(url, size, output)
+            else:
+                output.write(_fetch(url, size))
+        with archive.open("rb") as stream:
+            if archive.stat().st_size != size or hashlib.file_digest(stream, "sha256").hexdigest() != expected:
+                raise ValueError(BAD)
+    except BaseException:
+        archive.unlink(missing_ok=True)
+        raise
     return archive
 
 
