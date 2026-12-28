@@ -1,0 +1,18 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Shrek Extra Large Recompiled",
+  "repo": "ch1ppyone/shrek-extra-large-recomp",
+  "inputs": [{
+    "id": "game",
+    "role": "game",
+    "label": "Shrek Extra Large · GameCube USA or Europe",
+    "help": "Choose your own USA (GS9E6S) or European (GS9P6S) ISO or CISO. Keep the image available for play.",
+    "formats": [{"type": "file", "extensions": ["iso", "ciso"]}]
+  }],
+  "start": {
+    "program": ["Start.cmd", "Start.sh"],
+    "args": ["{input:game}"],
+    "opens": "launcher"
+  }
+}

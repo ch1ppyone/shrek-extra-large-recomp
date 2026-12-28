@@ -1,7 +1,9 @@
 """Run from extra-large-recomp with python3 -m unittest discover -s tests."""
 import hashlib
+import json
 import os
 from pathlib import Path
+import runpy
 import struct
 import sys
 import tempfile
@@ -186,6 +188,29 @@ class LauncherTests(unittest.TestCase):
             self.assertTrue(env.value("GCN_PAD_BUTTONS").startswith("x,a,"))
         w.action = ""
         w.close()
+
+    def test_recomplauncher_disc_argument(self):
+        port = Path(__file__).resolve().parents[1]
+        root = port.parent if (port.parent / "bootstrap.py").is_file() else port / "packaging"
+        profile = json.loads((root / "recomplauncher.json").read_text(encoding="utf-8"))
+        start = profile["start"]
+        self.assertEqual(start["opens"], "launcher")
+        for program in start["program"]:
+            self.assertTrue((root / program).is_file())
+        setup = runpy.run_path(str(root / "bootstrap.py"))["main"]
+        with (patch.dict(setup.__globals__, LAUNCHER=port / "launcher", missing_tools=lambda: []),
+              patch.object(sys, "path", sys.path.copy()), patch("launcher.main", return_value=0) as launch):
+            for ext in ("ISO", "ciso"):
+                disc = self.root / ("Game Image." + ext)
+                disc.touch()
+                args = [arg.replace("{input:game}", str(disc)) for arg in start["args"]]
+                with patch.object(sys, "argv", ["bootstrap.py", *args]):
+                    self.assertEqual(setup(), 0)
+                    self.assertEqual(sys.argv[1:], [str(disc)])
+            self.assertEqual(launch.call_count, 2)
+            for args in (["--unknown"], ["missing.iso"], ["--check", str(disc)]):
+                with patch.object(sys, "argv", ["bootstrap.py", *args]), self.assertRaises(SystemExit):
+                    setup()
 
     def test_first_build(self):
         w = Launcher(self.root)

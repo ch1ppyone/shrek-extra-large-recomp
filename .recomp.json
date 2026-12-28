@@ -3,10 +3,10 @@
   "game": "Shrek Extra Large",
   "system": "GameCube",
   "type": "recomp",
-  "original": {
-    "region": "USA",
-    "serial": "GS9E6S"
-  },
+  "original": [
+    {"region": "USA", "serial": "GS9E6S"},
+    {"region": "Europe", "serial": "GS9P6S"}
+  ],
   "status": "in-progress",
   "targets": ["Windows", "Linux", "macOS", "Android"],
   "toolchain": "gcn-recomp",
@@ -14,5 +14,9 @@
   "maintainers": [
     {"name": "ch1ppyone", "link": "https://github.com/ch1ppyone"}
   ],
+  "launchers": [
+    {"path": "recomplauncher.json", "in": "repo", "format": "RecompLauncher"}
+  ],
+  "tags": ["gamecube", "static-recompilation", "widescreen", "hd-textures", "russian-localization", "ai-assisted"],
   "notes": "Build locally with the USA (GS9E6S) or European (GS9P6S) disc. Optional Russian text for both regions and HD textures for USA."
 }

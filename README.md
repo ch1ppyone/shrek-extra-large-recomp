@@ -4,15 +4,18 @@
 
 # Shrek Extra Large Recompiled
 
-**Build the GameCube adventure from your own USA or European disc and play with the original presentation or a wider view.**
+**Play the GameCube adventure on Windows, macOS, Linux and Android using your own USA or European disc.**
 
-[![Status](https://img.shields.io/badge/status-in%20development-417047?style=flat-square)](#supported-platforms)
+[![Launcher 0.2.0 alpha 2](https://img.shields.io/badge/launcher-0.2.0_alpha_2-1267cf?style=flat-square&logo=github)](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/launcher-v0.2.0-alpha.2)
 [![Mods](https://img.shields.io/badge/mods-alpha%201-8d591e?style=flat-square&logo=github)](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/mods-v0.1.0-alpha.1)
-[![HD](https://img.shields.io/badge/HD_textures-4%C3%97-007a82?style=flat-square)](#optional-mods)
-![Disc](https://img.shields.io/badge/GameCube-USA%20%2B%20Europe-343943?style=flat-square)
+[![GameCube USA and Europe](https://img.shields.io/badge/GameCube-USA%20%2B%20Europe-343943?style=flat-square)](docs/BUILD.md#disc-formats)
 [![AI-assisted](https://img.shields.io/badge/AI--assisted-7950f2?style=flat-square)](#ai-usage--contribution-policy)
 
-[Quick start](#quick-start) · [Platforms](#supported-platforms) · [Launcher](#launcher) · [Mods](#optional-mods) · [Controls and saves](#controls-and-saves) · [Build guide](docs/BUILD.md) · [AI policy](#ai-usage--contribution-policy)
+[![Platforms](https://img.shields.io/badge/Windows_%C2%B7_macOS_%C2%B7_Linux_%C2%B7_Android-252529?style=flat-square)](#supported-platforms)
+[![4× HD textures for USA](https://img.shields.io/badge/HD_textures-4%C3%97_USA-007a82?style=flat-square)](#optional-mods)
+[![Russian text for both regions](https://img.shields.io/badge/Russian_text-USA%20%2B%20Europe-417047?style=flat-square)](#optional-mods)
+
+[Downloads](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/launcher-v0.2.0-alpha.2) · [Quick start](#quick-start) · [Platforms](#supported-platforms) · [Launcher](#launcher) · [Mods](#optional-mods) · [Controls and saves](#controls-and-saves) · [Build guide](docs/BUILD.md) · [AI policy](#ai-usage--contribution-policy)
 
 </div>
 
@@ -48,6 +51,12 @@ The installer includes the build tools and runs under your Windows account. You 
 The [mod prerelease](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/mods-v0.1.0-alpha.1) offers optional language and graphics packs. The launcher selects the matching language patch. You can play offline once the game has been built.
 
 Updating an existing installation? Select **Game → Rebuild** once after updating the sources to enable the new button prompts. Your saves and installed mods stay in the same library.
+
+### RecompLauncher
+
+The [project manifest](.recomp.json) lists both supported discs. The [RecompLauncher profile](recomplauncher.json) is for the extracted desktop sources with the [build requirements](docs/BUILD.md#desktop-source-requirements) installed. Select one ISO or CISO. The profile passes its path to `Start.cmd` on Windows or `Start.sh` on macOS and Linux. The Shrek launcher verifies the region and prepares the game. Press **Play** when ready.
+
+The Windows installer and Android APK work independently of RecompLauncher.
 
 ## Supported platforms
 
@@ -130,7 +139,7 @@ Changing levels involves a **warm start**. The game passes 376 bytes of state ac
 
 ## AI Usage & Contribution Policy
 
-This project openly embraces AI-assisted development, including reverse engineering, code generation, debugging, optimization, documentation, and tooling.
+This project uses AI tools for reverse engineering, code generation, debugging, optimization, documentation and tooling. Contributors review changes and test the results against the original game.
 
 Both human-written and AI-assisted contributions are welcome, provided they:
 
@@ -141,7 +150,7 @@ Both human-written and AI-assisted contributions are welcome, provided they:
 
 Contributors are responsible for the quality and correctness of their submissions, regardless of the tools used.
 
-**We judge contributions by their quality, functionality, and reliability — not by whether they were written by hand or with AI assistance.**
+**The same quality, functionality and reliability standards apply to every contribution.**
 
 ## Credits and legal
 

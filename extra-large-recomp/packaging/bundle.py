@@ -37,7 +37,7 @@ def source_bytes(name, path):
 
 def sources():
     metadata = HERE if (HERE / "Start.cmd").is_file() else ROOT
-    for name in ("bootstrap.py", "Start.sh", "Start.cmd", "README.md"):
+    for name in ("bootstrap.py", "Start.sh", "Start.cmd", "README.md", "recomplauncher.json"):
         yield name, metadata / name
     yield from game_sources()
 
