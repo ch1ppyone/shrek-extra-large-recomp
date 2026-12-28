@@ -11,6 +11,10 @@ public class CheckUiText {
             String[] original = UiText.gameLanguages(pal, false), installed = UiText.gameLanguages(pal, true);
             assert original.length == (pal ? 5 : 1) && installed.length == original.length + 1;
             assert installed[original.length].equals("Русский");
+            assert !java.util.Arrays.asList(original).contains("Русский");
+            assert UiText.gameChoice(pal, false, installed.length) == 1;
+            assert UiText.gameChoice(pal, true, installed.length) == installed.length;
+            assert UiText.gameChoice(pal, false, original.length) == original.length;
             String[] languages = {"en", "de", "fr", "es", "it", "en"};
             for (int i = 0; i < original.length; i++) assert original[i].equals(installed[i]);
             if (pal) for (int i = 0; i < languages.length; i++) assert UiText.palLanguage(i + 1).equals(languages[i]);

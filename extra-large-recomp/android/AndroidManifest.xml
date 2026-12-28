@@ -6,7 +6,7 @@
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
     <application android:allowBackup="false" android:extractNativeLibs="true"
         android:label="Shrek Extra Large" android:theme="@android:style/Theme.Material.NoActionBar">
-        <activity android:name=".MainActivity" android:exported="true"
+        <activity android:name=".MainActivity" android:exported="true" android:enableOnBackInvokedCallback="false"
             android:configChanges="density|keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

@@ -108,6 +108,10 @@ The script prints the APK path under **workspace/builds/build/android-arm64**. E
 
 Install the APK and tap **Choose ISO or CISO**. The app verifies the disc and automatically switches to it. Import a second disc the same way. You can now switch between them without copying again. The game language, memory cards, backups and installed patches stay separate.
 
+The launcher uses the logo and backdrop in `extra-large-recomp/launcher/art/`. The build script packages both files automatically. Keep the two PNGs when copying the project to another machine.
+
+Open **Settings → Mods** to install an optional language or texture pack. After installing the translation, open **Settings → Game** to select the interface and game languages independently. On the European disc, Russian becomes the sixth game language. The USA disc also supports **HD textures 4×**.
+
 For a signed build, set **SHREK_ANDROID_KEYSTORE** to your own keystore (alias `shrek`) and **SHREK_ANDROID_PASSWORD_FILE** to a private password file outside the repository. Pass `--release` before the disc paths. Keep the signing key for future updates. Export your memory cards before uninstalling the app.
 
 ## Checks

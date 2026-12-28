@@ -8,6 +8,11 @@ final class UiText {
         return installed ? choices : java.util.Arrays.copyOf(choices, choices.length - 1);
     }
 
+    // A previous Russian selection is not a valid disc language without its regional pack.
+    static int gameChoice(boolean pal, boolean installed, int saved) {
+        return saved >= 1 && saved <= gameLanguages(pal, installed).length ? saved : 1;
+    }
+
     // The Russian overlay modifies the English disc files.
     static String palLanguage(int choice) {
         switch (choice) {
@@ -32,7 +37,7 @@ final class UiText {
         {"Размер или SHA-256 файла релиза не совпадает.", "Release file size or SHA-256 mismatch."},
         {"Проверьте доступ к репозиторию и наличие релиза.", "Check repository access and release availability."},
         {"Не удалось загрузить файл с GitHub. Проверьте соединение.", "Could not download from GitHub. Check your connection."},
-        {"Частичный перевод установлен. Выбран русский язык игры.", "Partial translation installed. Game language set to Russian."},
+        {"Перевод установлен. Выбран русский язык игры.", "Translation installed. Game language set to Russian."},
         {"Перевод обновлён. Язык игры не изменён.", "Translation updated. Game language unchanged."},
         {"Не удалось установить перевод. ", "Could not install translation. "},
         {"Не удалось включить перевод. ", "Could not load translation. "},

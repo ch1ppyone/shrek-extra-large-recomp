@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.net.Uri;
@@ -34,7 +35,12 @@ import java.util.Date;
 public class MainActivity extends Activity {
     private static final int PICK_DISC = 1, PLAY = 2, PICK_HD = 3, PICK_RU = 7;
     private static final int IMPORT = 4, EXPORT = 5, RESTORE = 6, SWITCH_DISC = 8;
-    private static final int LIME = 0xffc1e783, INK = 0xff101b17;
+    private static final int HOME = 0, GAME = 1, DISPLAY = 2, INPUT = 3, MODS = 4;
+    private int page = HOME;
+    private LauncherView ui;
+    private Bitmap scene, logo;
+    private final RadioButton[] slots = new RadioButton[3];
+
     private LinearLayout panel;
     private SharedPreferences launcher, prefs;
     private TextView status;
@@ -43,13 +49,15 @@ public class MainActivity extends Activity {
     private Switch hd;
     private DiscLibrary library;
     private File home, disc;
-    private boolean busy, ready, english, pal;
+    private boolean busy, ready, english, pal, hasRu;
     private String gameKey;
     private ModRelease translation;
     private String current = "";
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        logo = LauncherView.art(this,"logo");
+        scene = LauncherView.art(this,"swamp");
         launcher = getPreferences(MODE_PRIVATE);
         english = launcher.getInt("language", 2) == 2;
         try {
@@ -73,6 +81,8 @@ public class MainActivity extends Activity {
         disc = library.disc(pal);
         prefs = pal ? getSharedPreferences("GS9P6S", MODE_PRIVATE) : launcher;
         gameKey = pal ? "palLanguage" : "gameLanguage";
+        hasRu = RussianPack.installed(new File(home, "ru"), pal);
+        english = !hasRu || launcher.getInt("language", 2) != 1;
         translation = pal ? ModRelease.RU_PAL : ModRelease.RU;
     }
 
@@ -84,102 +94,196 @@ public class MainActivity extends Activity {
 
     private String tr(String ru, String en) { return english ? en : ru; }
 
-    private void layout() {
-        Configuration config = getResources().getConfiguration();
-        boolean wide = config.screenWidthDp >= 660 * Math.max(1f, config.fontScale);
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(INK);
-        scroll.setOnApplyWindowInsetsListener((v, insets) -> {
-            v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
-                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
-            return insets;
-        });
-        LinearLayout body = new LinearLayout(this);
-        body.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
-        int inset = dp(wide ? 16 : 20);
-        body.setPadding(inset, dp(8), inset, dp(16));
-        scroll.addView(body);
-        setContentView(scroll);
-        panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        if (wide) body.addView(panel, new LinearLayout.LayoutParams(0, -2, 1));
-        else body.addView(panel);
-        text("Shrek Extra Large", wide ? 24 : 28, 0xfff4f6e8).setTypeface(Typeface.DEFAULT_BOLD);
-        options(tr("Язык интерфейса", "Interface language"), "language", "Русский", "English");
-        boolean installed = RussianPack.installed(new File(home, "ru"), pal);
-        String[] languages = UiText.gameLanguages(pal, installed);
-        if (languages.length > 1) {
-            options(installed ? tr("Язык игры · перевод частичный", "Game language · partial Russian translation")
-                              : tr("Язык игры", "Game language"), gameKey, languages);
-        } else {
-            text(tr("Язык игры · английский (оригинал)", "Game language · English (original)"), 14, 0xffa4b9ae);
-        }
-        status = text("", 15, 0xffd5dfd3);
-        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        panel.addView(progress);
-        pick = button(tr("Выбрать ISO или CISO", "Choose ISO or CISO"), v -> choose(PICK_DISC));
-        switchDisc = library.available(!pal)
-                ? button(pal ? tr("Переключиться на США", "Switch to USA") : tr("Переключиться на Европу", "Switch to Europe"),
-                         v -> prepare(null, SWITCH_DISC)) : null;
-        play = button(tr("Играть", "Play") + (pal ? tr(" · Европа", " · Europe") : tr(" · США", " · USA")), v -> {
-            boolean textures = !pal && hd.isEnabled() && hd.isChecked();
-            int choice = prefs.getInt(gameKey, 1);
-            int aspect = prefs.getInt("aspect", 1);
-            busy = true;
-            show("Запуск игры…");
-            startActivityForResult(new Intent(this, pal ? GameActivityPal.class : GameActivity.class)
-                    .putExtra("slot", prefs.getInt("slot", 1))
-                    .putExtra("hd", textures)
-                    .putExtra("ru", installed && choice == languages.length)
-                    .putExtra("english", english)
-                    .putExtra("palLanguage", pal ? choice : 0)
-                    .putExtra("bookPrompts", prefs.getInt("bookPrompts", 1))
-                    .putExtra("widescreen", aspect == 2)
-                    .putExtra("sideControls", aspect == 3)
-                    .putExtra("scale", prefs.getInt("scale", 1)), PLAY);
-        });
-        play.setBackgroundTintList(ColorStateList.valueOf(LIME));
-        play.setTextColor(INK);
-        pickRu = button(installed ? tr("Обновить перевод RU из ZIP", "Update Russian translation from ZIP")
-                                   : tr("Импортировать перевод RU из ZIP", "Import partial Russian translation from ZIP"),
-                v -> choose(PICK_RU));
-        downloadRu = downloadButton(PICK_RU, installed, translation);
-        text(tr("Касания, геймпад или клавиатура (X, Z, Enter). Нажмите «Назад» для паузы и выхода.",
-                "Use touch, a gamepad or a keyboard (X, Z, Enter). Press Back to pause or quit."), 14, 0xffa4b9ae);
-        if (wide) {
-            panel = new LinearLayout(this);
-            panel.setOrientation(LinearLayout.VERTICAL);
-            panel.setPadding(dp(20), 0, 0, 0);
-            body.addView(panel, new LinearLayout.LayoutParams(0, -2, 1));
-        }
-        options(tr("Карта памяти", "Memory card"), "slot", tr("Слот 1","Slot 1"), tr("Слот 2","Slot 2"), tr("Слот 3","Slot 3"));
-        cards = button(tr("Перенос карты и резервные копии", "Card transfer and backups"), v -> manageCards());
-        options(tr("Масштаб рендера", "Render scale"), "scale", "1×", "2×", "3×");
-        options(tr("Формат экрана", "Aspect ratio"), "aspect", "4:3", "16:9",
-                tr("4:3 · кнопки по бокам", "4:3 · side controls"));
-        options(tr("Подсказки кнопок", "Button prompts"), "bookPrompts",
-                tr("Авто", "Auto"), "GameCube", "Xbox", "PlayStation", "Switch", tr("Клавиатура", "Keyboard"));
-        if (pal) return;
-        hd = new Switch(this);
-        hd.setText(tr("Текстуры 4×", "4× textures"));
-        hd.setMinHeight(dp(48));
-        hd.setChecked(prefs.getBoolean("hd", false));
-        hd.setOnCheckedChangeListener((view, enabled) -> prefs.edit().putBoolean("hd", enabled).apply());
-        panel.addView(hd);
-        pickHd = button(tr("Импортировать текстуры из ZIP", "Import textures from ZIP"), v -> choose(PICK_HD));
-        downloadHd = downloadButton(PICK_HD, HdPack.installed(home), ModRelease.HD);
+    @Override public void onBackPressed() {
+        if (page == HOME) super.onBackPressed();
+        else navigate(HOME);
     }
 
-    private Button downloadButton(int request, boolean installed, ModRelease mod) {
-        String verb = installed ? tr("Скачать обновление ", "Download update for ") : tr("Скачать ", "Download ");
-        String title = verb + (request == PICK_RU ? "RU" : "HD 4×") + " · " +
-                Math.round(mod.size / 1000000.0) + tr(" МБ", " MB");
-        return button(title, v -> new AlertDialog.Builder(this).setTitle(title)
-                .setMessage(ModRelease.REPO + " · " + ModRelease.TAG)
+    private void navigate(int target) {
+        if (!busy && ready && page != target) current = "";
+        page = target;
+        layout();
+        show(current);
+    }
+
+    private void layout() {
+        ui = new LauncherView(this, scene, logo, page == HOME);
+        panel = ui.panel;
+        if (page == HOME) {
+            ui.brand();
+            ui.rail.addView(ui.action(tr("Настройки", "Settings"), false, v -> navigate(GAME)));
+            homePage();
+        } else {
+            settings();
+        }
+        setContentView(ui);
+    }
+
+    private void homePage() {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(ui.title(tr("Карта памяти", "Memory card")), new LinearLayout.LayoutParams(0,-2,1));
+        cards = ui.action(tr("Управление", "Manage"), false, v -> manageCards());
+        cards.setPadding(dp(14),0,dp(14),0);
+        row.addView(cards);
+        panel.addView(row);
+
+        RadioGroup group = new RadioGroup(this);
+        group.setOrientation(RadioGroup.HORIZONTAL);
+        group.setPadding(0,dp(10),0,dp(6));
+        for (int i = 0; i < slots.length; i++) {
+            RadioButton slot = slots[i] = new RadioButton(this);
+            slot.setId(View.generateViewId());
+            slot.setButtonDrawable(null);
+            ui.style(slot,false);
+            slot.setMinHeight(dp(64));
+            slot.setChecked(i + 1 == prefs.getInt("slot", 1));
+            ui.cell(group,slot);
+        }
+        group.setOnCheckedChangeListener((g,id) ->
+                prefs.edit().putInt("slot", 1 + g.indexOfChild(g.findViewById(id))).apply());
+        panel.addView(group);
+
+        feedback();
+        play = button(tr("▶   Играть", "▶   Play"), ready, v -> launch());
+        LinearLayout discs = new LinearLayout(this);
+        discs.setOrientation(ui.wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        pick = ui.action(tr("Выбрать ISO или CISO", "Choose ISO or CISO"), !ready, v -> choose(PICK_DISC));
+        ui.cell(discs,pick);
+        switchDisc = null;
+        if (library.available(!pal)) {
+            switchDisc = ui.action(pal ? tr("Переключиться на США", "Switch to USA")
+                                       : tr("Переключиться на Европу", "Switch to Europe"),
+                    false, v -> prepare(null, SWITCH_DISC));
+            ui.cell(discs,switchDisc);
+        }
+        ui.cell(panel,discs);
+    }
+
+    private void launch() {
+        boolean textures = !pal && prefs.getBoolean("hd", false) && HdPack.installed(home);
+        int choice = UiText.gameChoice(pal, hasRu, prefs.getInt(gameKey, 1));
+        int aspect = prefs.getInt("aspect", 1);
+        busy = true;
+        show("Запуск игры…");
+        startActivityForResult(new Intent(this, pal ? GameActivityPal.class : GameActivity.class)
+                .putExtra("slot", prefs.getInt("slot", 1))
+                .putExtra("hd", textures)
+                .putExtra("ru", hasRu && choice == UiText.gameLanguages(pal, true).length)
+                .putExtra("english", english)
+                .putExtra("palLanguage", pal ? choice : 0)
+                .putExtra("bookPrompts", prefs.getInt("bookPrompts", 1))
+                .putExtra("widescreen", aspect == 2)
+                .putExtra("sideControls", aspect == 3)
+                .putExtra("scale", prefs.getInt("scale", 1)), PLAY);
+    }
+
+    private void settings() {
+        LinearLayout heading = new LinearLayout(this);
+        TextView title = ui.title(tr("Настройки", "Settings"));
+        title.setMinHeight(dp(32));
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        heading.addView(title, new LinearLayout.LayoutParams(0,-2,1));
+        Button done = ui.action(tr("Готово", "Done"), true, v -> navigate(HOME));
+        if (!ui.wide) heading.addView(done,-2,-2);
+        LinearLayout menu = new LinearLayout(this);
+        menu.setOrientation(ui.wide ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        String[] labels = {tr("Игра","Game"), tr("Экран","Display"), tr("Ввод","Input"), tr("Моды","Mods")};
+        for (int i = 0; i < labels.length; i++) {
+            final int target = i + 1;
+            Button tab = ui.action(labels[i],false,v -> {
+                boolean keyboard = !v.isInTouchMode();
+                navigate(target);
+                if (keyboard) ui.findViewWithTag("tab" + target).requestFocus();
+            });
+            tab.setTag("tab" + target);
+            tab.setSelected(page == target);
+            ui.cell(menu,tab);
+        }
+        if (ui.wide) {
+            ScrollView scroll = new ScrollView(this);
+            if (getResources().getConfiguration().screenHeightDp >= 380) menu.addView(heading,0);
+            scroll.addView(menu);
+            ui.rail.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+            ui.cell(ui.rail,done);
+        } else {
+            ui.rail.addView(heading);
+            ui.cell(ui.rail,menu);
+        }
+
+        if (page == GAME) {
+            if (hasRu) options(tr("Язык интерфейса", "Interface language"), "language", "Русский", "English");
+            String[] languages = UiText.gameLanguages(pal, hasRu);
+            if (languages.length > 1) {
+                options(tr("Язык игры", "Game language"), gameKey, languages);
+            } else {
+                panel.addView(ui.title(tr("Язык игры", "Game language")));
+                text(tr("Английский (оригинал)", "English (original)"), 16, LauncherView.TEXT);
+            }
+        } else if (page == DISPLAY) {
+            options(tr("Масштаб рендера", "Render scale"), "scale", "1×", "2×", "3×");
+            options(tr("Формат экрана", "Aspect ratio"), "aspect", "4:3", "16:9",
+                    tr("4:3 · кнопки по бокам", "4:3 · side controls"));
+        } else if (page == INPUT) {
+            options(tr("Подсказки кнопок", "Button prompts"), "bookPrompts",
+                    tr("Авто", "Auto"), "GameCube", "Xbox", "PlayStation", "Switch", tr("Клавиатура", "Keyboard"));
+            text(tr("Касания, геймпад или клавиатура (X, Z, Enter). Нажмите «Назад» для паузы и выхода.",
+                    "Use touch, a gamepad or a keyboard (X, Z, Enter). Press Back to pause or quit."), 14, LauncherView.MUTED);
+        } else {
+            mods();
+        }
+    }
+
+    private void mods() {
+        feedback();
+        panel.addView(ui.title(tr("Русский перевод", "Russian translation") +
+                (pal ? tr(" · Европа", " · Europe") : tr(" · США", " · USA"))));
+        text(hasRu ? tr("Установлен. Язык можно сменить в разделе «Игра».", "Installed. Change languages under Game.")
+                   : tr("Оригинальная озвучка сохранена.", "Keeps the original voices."), 14, LauncherView.MUTED);
+        modActions(PICK_RU, hasRu, translation);
+        if (pal) return;
+        hd = new Switch(this);
+        hd.setText(tr("Текстуры HD 4×", "HD textures 4×"));
+        hd.setTextSize(20);
+        hd.setTypeface(Typeface.SERIF, Typeface.BOLD);
+        hd.setTextColor(LauncherView.TEXT);
+        hd.setMinHeight(dp(54));
+        hd.setChecked(prefs.getBoolean("hd", false) && HdPack.installed(home));
+        hd.setOnCheckedChangeListener((view, enabled) -> prefs.edit().putBoolean("hd", enabled).apply());
+        ui.cell(panel,hd);
+        text(tr("Для установки нужно 1,1 ГБ свободного места.", "Allow 1.1 GB of free space for installation."),
+                14, LauncherView.MUTED);
+        modActions(PICK_HD, HdPack.installed(home), ModRelease.HD);
+    }
+
+    private void feedback() {
+        status = text("", 15, LauncherView.MUTED);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setIndeterminate(busy);
+        progress.setProgressTintList(ColorStateList.valueOf(LauncherView.GOLD));
+        panel.addView(progress);
+    }
+
+    private void modActions(int request, boolean installed, ModRelease mod) {
+        String action = installed ? tr("Обновить с GitHub", "Update from GitHub") : tr("Скачать с GitHub", "Download from GitHub");
+        String title = action + " · " + Math.round(mod.size / 1000000.0) + tr(" МБ", " MB");
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(ui.wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        Button get = ui.action(title, true, v -> new AlertDialog.Builder(this).setTitle(title)
+                .setMessage(ModRelease.REPO + " · " + ModRelease.TAG + "\n" + (request == PICK_RU ? (pal ? "RU · PAL" : "RU · USA") : "HD 4×"))
                 .setNegativeButton(tr("Отмена", "Cancel"), null)
                 .setPositiveButton(tr("Скачать", "Download"), (d, i) -> prepare(null, request))
                 .show());
+        Button local = ui.action(tr("Из ZIP", "Import ZIP"),false,v -> choose(request));
+        if (ui.wide) {
+            row.addView(get,new LinearLayout.LayoutParams(0,-2,2));
+            local.setMinHeight(dp(52));
+        } else ui.cell(row,get);
+        ui.cell(row,local);
+        ui.cell(panel,row);
+        if (request == PICK_RU) { downloadRu = get; pickRu = local; }
+        else { downloadHd = get; pickHd = local; }
     }
 
     private int dp(int size) { return Math.round(size * getResources().getDisplayMetrics().density); }
@@ -194,13 +298,9 @@ public class MainActivity extends Activity {
         return row;
     }
 
-    private Button button(String caption, View.OnClickListener action) {
-        Button b = new Button(this);
-        b.setText(caption);
-        b.setMinHeight(dp(48));
-        b.setAllCaps(false);
-        b.setOnClickListener(action);
-        panel.addView(b);
+    private Button button(String caption, boolean primary, View.OnClickListener action) {
+        Button b = ui.action(caption,primary,action);
+        ui.cell(panel,b);
         return b;
     }
 
@@ -209,7 +309,7 @@ public class MainActivity extends Activity {
         Configuration config = getResources().getConfiguration();
         boolean stacked = values.length > 3 || key.equals("aspect") || config.screenWidthDp < 310 * config.fontScale;
         group.setOrientation(stacked ? RadioGroup.VERTICAL : RadioGroup.HORIZONTAL);
-        text(label, 14, LIME);
+        panel.addView(ui.title(label));
         SharedPreferences settings = key.equals("language") ? launcher : prefs;
         int selected = settings.getInt(key, key.equals("language") ? 2 : 1);
         if (selected < 1 || selected > values.length) selected = 1;
@@ -217,11 +317,11 @@ public class MainActivity extends Activity {
             RadioButton radio = new RadioButton(this);
             radio.setId(View.generateViewId());
             radio.setTag(key + (i + 1));
+            radio.setButtonDrawable(null);
+            ui.style(radio,false);
             radio.setText(values[i]);
             radio.setContentDescription(label + ", " + values[i]);
-            radio.setGravity(Gravity.CENTER_VERTICAL);
-            radio.setMinHeight(dp(48));
-            group.addView(radio, new RadioGroup.LayoutParams(stacked ? -1 : 0, -2, stacked ? 0f : 1f));
+            ui.cell(group,radio);
             if (selected == i + 1) radio.setChecked(true);
         }
         group.setOnCheckedChangeListener((g, id) -> {
@@ -324,7 +424,7 @@ public class MainActivity extends Activity {
         if (request == PLAY) {
             busy = false;
             String error = data == null ? null : data.getStringExtra("error");
-            show(result == RESULT_OK ? "Игра закрыта." :
+            show(result == RESULT_OK ? "" :
                     error != null ? error : "Игра завершилась неожиданно. Проверьте карту памяти и поддержку OpenGL ES 3.0.");
             if (result == RESULT_OK && data != null && data.getBooleanExtra("manageCard", false)) manageCards();
         } else if (result == RESULT_OK && data != null && data.getData() != null) {
@@ -336,20 +436,37 @@ public class MainActivity extends Activity {
 
     private void show(String message) {
         current = message;
-        status.setText(UiText.message(message, english));
-        status.post(() -> status.requestRectangleOnScreen(new Rect(0, 0, status.getWidth(), status.getHeight())));
-        pick.setEnabled(!busy);
-        if (switchDisc != null) switchDisc.setEnabled(!busy);
-        cards.setEnabled(!busy);
-        pickRu.setEnabled(!busy);
-        downloadRu.setEnabled(ready && !busy);
-        if (!pal) {
-            downloadHd.setEnabled(!busy);
-            pickHd.setEnabled(!busy);
-            hd.setEnabled(!busy && HdPack.installed(home));
+        if (page != HOME && page != MODS) return;
+        String display = UiText.message(message, english);
+        if (page == HOME) {
+            for (int i = 0; i < slots.length; i++) {
+                int slot = i + 1;
+                boolean used = new File(home, "saves/slot" + slot + "/memcard_a.raw").isFile();
+                slots[i].setText(tr("Слот ", "Slot ") + slot + "\n" +
+                        (used ? tr("Карта", "In use") : tr("Новый", "New")));
+                slots[i].setEnabled(!busy);
+            }
+            if (ready && message.isEmpty()) {
+                display = (pal ? tr("Европа", "Europe") + "  ·  GS9P6S" : tr("США", "USA") + "  ·  GS9E6S")
+                        + tr("  ·  Можно играть", "  ·  Ready to play");
+            }
+            pick.setEnabled(!busy);
+            if (switchDisc != null) switchDisc.setEnabled(!busy);
+            cards.setEnabled(!busy);
+            play.setEnabled(ready && !busy);
+        } else {
+            pickRu.setEnabled(!busy);
+            downloadRu.setEnabled(ready && !busy);
+            if (!pal) {
+                downloadHd.setEnabled(!busy);
+                pickHd.setEnabled(!busy);
+                hd.setEnabled(!busy && HdPack.installed(home));
+            }
         }
-        play.setEnabled(ready && !busy);
-        play.setAlpha(play.isEnabled() ? 1f : .45f);
+        status.setText(display);
+        status.setVisibility(display.isEmpty() ? View.GONE : View.VISIBLE);
+        if (!display.isEmpty()) status.post(() ->
+                status.requestRectangleOnScreen(new Rect(0, 0, status.getWidth(), status.getHeight())));
         progress.setVisibility(busy ? View.VISIBLE : View.GONE);
     }
 
@@ -397,7 +514,7 @@ public class MainActivity extends Activity {
                         if (local != stage) local.delete();
                     }
                     message = update ? "Перевод обновлён. Язык игры не изменён." :
-                            "Частичный перевод установлен. Выбран русский язык игры.";
+                            "Перевод установлен. Выбран русский язык игры.";
                 } else if (textures) {
                     String checksum = ModRelease.HD.sha;
                     if (!download) {
@@ -414,7 +531,7 @@ public class MainActivity extends Activity {
                     } else {
                         DiscImage.verify(library.disc(next), next);
                     }
-                    message = next ? "GS9P6S  ·  Европа  ·  main.dol проверен" : "GS9E6S  ·  США  ·  main.dol проверен";
+                    message = "";
                 }
                 ok = true;
             } catch (IOException | RuntimeException e) {
@@ -429,23 +546,18 @@ public class MainActivity extends Activity {
             final boolean region = next;
             runOnUiThread(() -> {
                 busy = false;
-                if (valid && textures) {
-                    hd.setChecked(true);
-                    layout();
-                }
+                if (valid && textures) prefs.edit().putBoolean("hd",true).apply();
                 if (valid && selecting) {
                     ready = true;
                     launcher.edit().putBoolean("pal", region).apply();
-                    if (region != pal) {
-                        selectRegion(region);
-                        layout();
-                    }
+                    if (region != pal) selectRegion(region);
                 }
                 if (valid && language) {
+                    hasRu = true;
                     if (!update) prefs.edit().putInt(gameKey, UiText.gameLanguages(pal, true).length).apply();
-                    layout();
                 }
-                show(result);
+                if (valid) layout();
+                show(valid && page != MODS && ready ? "" : result);
             });
         }, "game-import").start();
     }

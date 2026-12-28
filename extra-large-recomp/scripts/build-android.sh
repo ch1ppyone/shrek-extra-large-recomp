@@ -52,21 +52,21 @@ fi
 [ -n "$usa$pal" ] || { echo "Build at least one disc before packaging" >&2; exit 1; }
 stage=$(mktemp -d "$build/package.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
-mkdir -p "$stage/classes" "$stage/lib/arm64-v8a"
+mkdir -p "$stage/classes" "$stage/lib/arm64-v8a" "$stage/assets"
+cp "$root/launcher/art/logo.png" "$root/launcher/art/swamp.png" "$stage/assets/"
 javac --release 8 -encoding UTF-8 -classpath "$platform" -d "$stage/classes" \
     "$root"/android/src/dev/ch1ppy/extra/*.java
 "$tools/d8" --min-api 28 --lib "$platform" --output "$stage" \
     "$stage"/classes/dev/ch1ppy/extra/*.class
 "$tools/aapt2" link -I "$platform" --manifest "$root/android/AndroidManifest.xml" \
-    --version-code 3 --version-name "$version" -o "$stage/manifest.apk"
-unzip -p "$stage/manifest.apk" AndroidManifest.xml > "$stage/AndroidManifest.xml"
+    -A "$stage/assets" --version-code 4 --version-name "$version" -o "$stage/unsigned.apk"
 host=$(uname -s | tr '[:upper:]' '[:lower:]')
 for lib in "$usa" "$pal"; do
     [ -n "$lib" ] || continue
     "$ndk/toolchains/llvm/prebuilt/$host-x86_64/bin/llvm-strip" --strip-debug \
         -o "$stage/lib/arm64-v8a/${lib##*/}" "$lib"
 done
-(cd "$stage" && zip -q -0 unsigned.apk AndroidManifest.xml classes.dex lib/arm64-v8a/*.so)
+(cd "$stage" && zip -q -0 unsigned.apk classes.dex lib/arm64-v8a/*.so)
 "$tools/zipalign" -P 16 4 "$stage/unsigned.apk" "$stage/aligned.apk"
 
 if [ "$variant" = release ]; then

@@ -12,10 +12,10 @@
 [![AI-assisted](https://img.shields.io/badge/AI--assisted-7950f2?style=flat-square)](#ai-usage--contribution-policy)
 
 [![Platforms](https://img.shields.io/badge/Windows_%C2%B7_macOS_%C2%B7_Linux_%C2%B7_Android-252529?style=flat-square)](#supported-platforms)
-[![4× HD textures for USA](https://img.shields.io/badge/HD_textures-4%C3%97_USA-007a82?style=flat-square)](#optional-mods)
+[![4× HD textures for USA](https://img.shields.io/badge/HD_textures-4%C3%97_USA-007a82?style=flat-square)](#texture-comparison)
 [![Russian text for both regions](https://img.shields.io/badge/Russian_text-USA%20%2B%20Europe-417047?style=flat-square)](#optional-mods)
 
-[Downloads](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/v1.0.0) · [Quick start](#quick-start) · [Platforms](#supported-platforms) · [Launcher](#launcher) · [Mods](#optional-mods) · [Controls and saves](#controls-and-saves) · [Build guide](docs/BUILD.md) · [AI policy](#ai-usage--contribution-policy)
+[Downloads](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/v1.0.0) · [Quick start](#quick-start) · [Platforms](#supported-platforms) · [Launcher](#launcher) · [Android](#android) · [Mods](#optional-mods) · [HD comparison](#texture-comparison) · [Controls and saves](#controls-and-saves) · [Build guide](docs/BUILD.md) · [AI policy](#ai-usage--contribution-policy)
 
 </div>
 
@@ -38,8 +38,8 @@ The installer includes the build tools and runs under your Windows account. You 
 ### Android 9+ · ARM64
 
 1. Install **Shrek-Extra-Large-Android-arm64.apk** from the [same release](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/v1.0.0). The signed APK includes native code for both regions and requires your own disc image.
-2. Tap **Choose ISO or CISO**, select the disc and press **Play**. You can import the other region later.
-3. For an unobstructed view, choose **Aspect ratio → 4:3 · side controls**. The game stays centred between two touch panels. On narrower screens it scales down to leave room for both hands.
+2. Tap **Choose ISO or CISO**, select your disc, choose a memory card slot and press **Play**. You can import the other region later.
+3. For an unobstructed view, open **Settings → Display** and choose **4:3 · side controls**. The game stays centred between two touch panels. On narrower screens it scales down to leave room for both hands.
 
 ### From source on desktop
 
@@ -71,7 +71,7 @@ The Windows installer and Android APK work independently of RecompLauncher.
 | --- | --- | --- |
 | [![Game tab](docs/images/launcher.png)](docs/images/launcher.png) | [![Graphics tab](docs/images/graphics.png)](docs/images/graphics.png) | [![Controller settings](docs/images/controls.png)](docs/images/controls.png) |
 
-Use the language selector under the artwork to switch the launcher between English and Russian. **Game language** controls the game separately. The European disc includes English, German, French, Spanish and Italian. English is the default.
+On desktop, use the language selector under the artwork to switch the launcher between English and Russian. **Game language** controls the game separately. The European disc includes English, German, French, Spanish and Italian. English is the default.
 
 Open either disc in the same launcher. Once you have opened both, use **Switch to USA** or **Switch to Europe** to return to the other disc. Each keeps its own language, cards and backups. Existing USA saves stay in place. On Android, the [combined APK](docs/BUILD.md#android) accepts ISO and CISO directly.
 
@@ -87,13 +87,25 @@ Start with **4:3** for the original framing. On desktop, **16:9**, **16:10** and
 
 **Fast loading** shortens the simulated DVD transfer delay. Turn it off if a transition behaves unexpectedly.
 
+### Android
+
+| Android launcher | 4:3 with side controls |
+| --- | --- |
+| [![Android launcher with the USA disc ready and three memory card slots](docs/images/android-launcher.png)](docs/images/android-launcher.png) | [![The swamp on Android with touch controls outside the game view](docs/images/android-game.png)](docs/images/android-game.png) |
+
+Both screenshots were captured on the Android 16 emulator at 1600 × 720. The gameplay shot uses the USA disc with the Russian and HD packs enabled. In **Settings → Display**, choose **4:3 · side controls** to keep both thumbs outside the game. Here the centre view is 960 × 720.
+
+Choose a slot on the home screen and tap **Manage** to import, export or restore its memory card. **Settings → Input** changes the button prompts. Tap **Done** to return to the launcher.
+
 ## Optional mods
 
-Choose **Get RU from GitHub** once per disc. The launcher picks the patch by disc ID. For an offline install, use **Shrek-RU-patch.zip** for USA or **Shrek-RU-PAL-patch.zip** for Europe. HD textures currently require the USA disc.
+**Android** · Open **Settings → Mods** and tap **Download from GitHub** or **Import ZIP**. Once you install the matching language patch, **Settings → Game** offers Russian for the interface and game separately. Allow 1.1 GB of free space to install HD textures.
+
+**Desktop** · Choose **Get RU from GitHub** once per disc. The launcher picks the patch by disc ID. For an offline install, use **Shrek-RU-patch.zip** for USA or **Shrek-RU-PAL-patch.zip** for Europe. HD textures currently require the USA disc.
 
 On the European build, choose **Русский** in the launcher to add a sixth entry to the game's language screen. Confirm it for Russian text with English voices. Choosing one of the five original languages reloads the original menu font and the selected disc files.
 
-| Mod | What changes | Install |
+| Mod | What changes | Desktop install |
 | --- | --- | --- |
 | Russian text · 5 MB | Menus, the mission book, signs and system messages. The opening and ending books keep their original movie pages and voices. Translation coverage is still being checked. | **Game → Get RU from GitHub**, then choose **Русский** |
 | HD 4× · 215 MB | 526 texture replacements for the world, map, interface and effects, including separate opacity masks | **Graphics → Get HD from GitHub**, then enable **HD textures 4×** |
@@ -103,6 +115,15 @@ The desktop launcher and Android app download mods directly from GitHub without 
 For offline installation, download the matching [release files](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/v1.0.0) yourself and use the ZIP import buttons.
 
 The RU patch rebuilds localized archives from your own disc. It leaves the image untouched and requires no system fonts. Only writing that appears in the original game is translated. Dialogue alone never triggers an extra subtitle.
+
+### Texture comparison
+
+| Original | HD 4× |
+| --- | --- |
+| [![The swamp with original textures](docs/images/textures-original.png)](docs/images/textures-original.png) | [![The swamp with HD textures](docs/images/textures-hd.png)](docs/images/textures-hd.png) |
+| [![Grass and flowers under the swamp sign with original textures](docs/images/textures-original-detail.png)](docs/images/textures-original.png) | [![The same grass and flowers with HD textures](docs/images/textures-hd-detail.png)](docs/images/textures-hd.png) |
+
+The two crops show the grass below the sign in the swamp. Both captures use the same USA disc, camera position and 2560 × 1920 render resolution. Open either image for the full scene.
 
 ## Controls and saves
 
