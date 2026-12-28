@@ -75,10 +75,18 @@ public class CheckModRelease {
                 return next;
             }
         } : null);
-        File ru = new File(args[0]), hd = new File(args[1]), pal = new File(args[3]);
+        File ru = new File(args[0]), hd = new File(args[1]), pal = new File(args[3]), hdPal = new File(args[4]);
+        assert ModRelease.hd(false) == ModRelease.HD && ModRelease.hd(true) == ModRelease.HD_PAL;
         stage = new File(args[2], "download.part");
         for (ModRelease mod : ModRelease.values()) {
-            File source = mod == ModRelease.RU ? ru : mod == ModRelease.RU_PAL ? pal : hd;
+            File source;
+            switch (mod) {
+                case RU: source = ru; break;
+                case RU_PAL: source = pal; break;
+                case HD: source = hd; break;
+                case HD_PAL: source = hdPal; break;
+                default: throw new AssertionError(mod);
+            }
             String asset = BASE + source.getName();
             if (mod == ModRelease.RU) new Response(asset, 302, REDIRECT, null);
             new Response(mod == ModRelease.RU ? REDIRECT : asset, 200, null, Files.newInputStream(source.toPath()));
@@ -107,6 +115,6 @@ public class CheckModRelease {
         }
         new Response(ASSET, 200, null, null);
         reject();
-        System.out.println("PASS public v1.0.0 downloads, USA RU redirect, PAL RU and HD streams, integrity and errors");
+        System.out.println("PASS public v1.0.0 downloads, USA and PAL RU and HD streams, integrity and errors");
     }
 }

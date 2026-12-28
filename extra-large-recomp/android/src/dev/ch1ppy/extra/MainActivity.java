@@ -161,7 +161,7 @@ public class MainActivity extends Activity {
     }
 
     private void launch() {
-        boolean textures = !pal && prefs.getBoolean("hd", false) && HdPack.installed(home);
+        boolean textures = prefs.getBoolean("hd", false) && HdPack.installed(home);
         int choice = UiText.gameChoice(pal, hasRu, prefs.getInt(gameKey, 1));
         int aspect = prefs.getInt("aspect", 1);
         busy = true;
@@ -241,7 +241,6 @@ public class MainActivity extends Activity {
         text(hasRu ? tr("Установлен. Язык можно сменить в разделе «Игра».", "Installed. Change languages under Game.")
                    : tr("Оригинальная озвучка сохранена.", "Keeps the original voices."), 14, LauncherView.MUTED);
         modActions(PICK_RU, hasRu, translation);
-        if (pal) return;
         hd = new Switch(this);
         hd.setText(tr("Текстуры HD 4×", "HD textures 4×"));
         hd.setTextSize(20);
@@ -251,9 +250,10 @@ public class MainActivity extends Activity {
         hd.setChecked(prefs.getBoolean("hd", false) && HdPack.installed(home));
         hd.setOnCheckedChangeListener((view, enabled) -> prefs.edit().putBoolean("hd", enabled).apply());
         ui.cell(panel,hd);
-        text(tr("Для установки нужно 1,2 ГБ свободного места.", "Allow 1.2 GB of free space for installation."),
+        text(pal ? tr("Для установки нужно 1,3 ГБ свободного места.", "Allow 1.3 GB of free space for installation.")
+                 : tr("Для установки нужно 1,2 ГБ свободного места.", "Allow 1.2 GB of free space for installation."),
                 14, LauncherView.MUTED);
-        modActions(PICK_HD, HdPack.installed(home), ModRelease.HD);
+        modActions(PICK_HD, HdPack.installed(home), ModRelease.hd(pal));
     }
 
     private void feedback() {
@@ -271,7 +271,7 @@ public class MainActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(ui.wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         Button get = ui.action(title, true, v -> new AlertDialog.Builder(this).setTitle(title)
-                .setMessage(ModRelease.REPO + " · " + ModRelease.TAG + "\n" + (request == PICK_RU ? (pal ? "RU · PAL" : "RU · USA") : "HD 4×"))
+                .setMessage(ModRelease.REPO + " · " + ModRelease.TAG + "\n" + (request == PICK_RU ? "RU" : "HD 4×") + (pal ? " · PAL" : " · USA"))
                 .setNegativeButton(tr("Отмена", "Cancel"), null)
                 .setPositiveButton(tr("Скачать", "Download"), (d, i) -> prepare(null, request))
                 .show());
@@ -457,11 +457,9 @@ public class MainActivity extends Activity {
         } else {
             pickRu.setEnabled(!busy);
             downloadRu.setEnabled(ready && !busy);
-            if (!pal) {
-                downloadHd.setEnabled(!busy);
-                pickHd.setEnabled(!busy);
-                hd.setEnabled(!busy && HdPack.installed(home));
-            }
+            downloadHd.setEnabled(ready && !busy);
+            pickHd.setEnabled(ready && !busy);
+            hd.setEnabled(!busy && HdPack.installed(home));
         }
         status.setText(display);
         status.setVisibility(display.isEmpty() ? View.GONE : View.VISIBLE);
@@ -487,7 +485,7 @@ public class MainActivity extends Activity {
             boolean next = request == SWITCH_DISC ? !pal : pal;
             try {
                 if (download) {
-                    ModRelease mod = language ? translation : ModRelease.HD;
+                    ModRelease mod = language ? translation : ModRelease.hd(pal);
                     mod.download(stage, percent -> {
                         if (isFinishing() || isDestroyed()) return false;
                         runOnUiThread(() -> {
@@ -516,11 +514,13 @@ public class MainActivity extends Activity {
                     message = update ? "Перевод обновлён. Язык игры не изменён." :
                             "Перевод установлен. Выбран русский язык игры.";
                 } else if (textures) {
-                    String checksum = ModRelease.HD.sha;
+                    String checksum = ModRelease.hd(pal).sha;
                     if (!download) {
                         MessageDigest hash = DiscImage.digest("SHA-256");
                         copy(source, stage, HdPack.LIMIT, hash);
                         checksum = DiscImage.hex(hash.digest());
+                        if (checksum.equals(ModRelease.hd(!pal).sha))
+                            throw new IOException("Выберите HD-пакет для региона этого диска.");
                     }
                     HdPack.install(home, stage);
                     message = "Текстуры установлены. SHA-256 архива\n" + checksum;

@@ -287,9 +287,9 @@ class LauncherTests(unittest.TestCase):
             self.assertEqual(w.card, pal_home / "slot1/saves/memcard_a.raw")
             self.assertEqual(w.history.count(), 0)
             self.assertIn("GS9P6S", w.disc.text())
-            for button in (w.hd, w.load_hd, w.get_hd, w.remove):
+            for button in (w.hd, w.remove):
                 self.assertFalse(button.isEnabled())
-            for button in (w.get_ru, w.load_ru, w.auto):
+            for button in (w.get_ru, w.load_ru, w.auto, w.load_hd, w.get_hd):
                 self.assertTrue(button.isEnabled())
             self.assertIn(w.get_ru.text(), w.language_note.text())
             self.assertEqual(w.game_lang.findData("ru"), -1)
@@ -297,8 +297,7 @@ class LauncherTests(unittest.TestCase):
             self.assertEqual([w.game_lang.itemData(i) for i in range(w.game_lang.count())], ["en","de","fr","es","it"])
             w.game_lang.setCurrentIndex(2)
             lib.write_file(pal_exe, us_exe.read_bytes())
-            for action in ("game", "get-hd", "hd"):
-                w.start(action)
+            w.start("game")
             launch.assert_not_called()
             self.assertFalse(w.card.parent.parent.exists())
             pal_exe.write_bytes(b"GS9P6S\0")
@@ -315,8 +314,15 @@ class LauncherTests(unittest.TestCase):
             for key in ("GCN_MOD", "GCN_HD_DIR"):
                 self.assertFalse(w.proc.processEnvironment().contains(key))
             w.action = ""
+            lib.write_file(pal_home / "hd/SHA256", b"pal")
+            w.refresh_hd(True)
+            w.start("game")
+            self.assertEqual(w.proc.processEnvironment().value("GCN_HD_DIR"), str(pal_home / "hd"))
+            w.action = ""
+            w.hd.setChecked(False)
             w.close()
             w = Launcher(self.root)
+            self.assertFalse(w.hd.isChecked())
             w.image = usa
             w.start("game")
             self.assertEqual(launch.call_args.args[0], str(us_exe))
@@ -645,6 +651,12 @@ class LauncherTests(unittest.TestCase):
         rgba = self.root / "hd" / (name + ".rgba")
         expected = bytes.fromhex("cc663355") * 32
         self.assertEqual(rgba.read_bytes(), expected)
+        with patch.dict(lib.HD_SHA256, {lib.USA: sha}):
+            with self.assertRaisesRegex(ValueError, "регион"):
+                lib.install_hd(self.root, path, lib.PAL)
+            self.assertFalse((self.root / lib.PAL / "hd").exists())
+        self.assertEqual(lib.install_hd(self.root, path, lib.PAL), sha)
+        self.assertEqual((self.root / lib.PAL / "hd" / rgba.name).read_bytes(), expected)
         for key in ("../" + name, name.replace("2x1", "1x1"), name + "-junk"):
             with zipfile.ZipFile(path, "w") as archive:
                 archive.write(f, key + ".png")

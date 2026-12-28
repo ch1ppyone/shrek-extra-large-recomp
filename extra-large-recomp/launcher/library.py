@@ -46,7 +46,10 @@ WRONG_DISC = "Нужен диск GameCube USA (GS9E6S) или PAL (GS9P6S)."
 PAL_MANIFEST = "".join(
     f"shrek/{'media' if name in ('english.lmp', 'menus.lmp') else 'media_eng'}/{name}\n"
     for name in RU_FILES).encode("ascii")
-HD_USA = "Пакет HD-текстур предназначен только для диска USA."
+HD_SHA256 = {
+    USA: "5e97335b143e94921ca7ff55ecfb370377a0a854cd4a36370b519bdd75c1a56c",
+    PAL: "2f6113aec24a152bffffed5708397a992a7839949fe977c4501f4cb506c9788e",
+}
 DISC_SIZE = 1459978240
 IMPORTED_ISO = USA + ".iso"
 KEY = re.compile(r"[0-9a-f]{16}-(?:[0-689]|10|14)-([1-9][0-9]{0,3})x([1-9][0-9]{0,3})-(?:[1-9]|1[01])\.png")
@@ -386,12 +389,16 @@ def install_ru(home, archive, disc_id=USA):
     return digest.hexdigest()
 
 
-def install_hd(home, archive):
+def install_hd(home, archive, disc_id=USA):
     from PyQt6.QtGui import QImage
     if archive.stat().st_size > 1 << 30:
         raise ValueError("Архив больше 1 ГиБ.")
     with archive.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        if digest == HD_SHA256[USA if disc_id == PAL else PAL]:
+            raise ValueError("Выберите HD-пакет для региона этого диска.")
+        home = region_home(home, disc_id)
+        home.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(stream) as pack, tempfile.TemporaryDirectory(dir=home) as scratch:
             files = pack.infolist()
             if not 1 <= len(files) <= 16384 or sum(f.file_size for f in files) > 1 << 30:
@@ -427,9 +434,7 @@ if __name__ == "__main__":
         # A selected disc may have been replaced since the launcher opened.
         if action in ("get-ru", "get-hd", "update", "ru", "hd"):
             disc = Path(extra[0] if extra else "") if action in ("ru", "hd") else Path(path)
-            disc_id = verify_image(disc) if disc.is_file() else USA
-            if action in ("hd", "get-hd") and disc_id == PAL:
-                raise ValueError(HD_USA)
+            disc_id = verify_image(disc) if disc.is_file() or action != "ru" else USA
         if action == "build":
             prepare(Path(root), Path(path))
         elif action == "archive":
@@ -439,7 +444,7 @@ if __name__ == "__main__":
         elif action == "disc":
             import_disc(Path(root), Path(path), *extra)
         elif action == "hd":
-            print("SHA-256", install_hd(Path(root), Path(path)))
+            print("SHA-256", install_hd(Path(root), Path(path), disc_id))
         elif action == "ru":
             if ru_patch.is_patch(Path(path)):
                 digest = ru_patch.install_ru_patch(Path(root), Path(extra[0] if extra else ""), Path(path))

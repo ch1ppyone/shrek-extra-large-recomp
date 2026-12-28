@@ -12,7 +12,7 @@
 [![AI-assisted](https://img.shields.io/badge/AI--assisted-7950f2?style=flat-square)](#ai-usage--contribution-policy)
 
 [![Platforms](https://img.shields.io/badge/Windows_%C2%B7_macOS_%C2%B7_Linux_%C2%B7_Android-252529?style=flat-square)](#supported-platforms)
-[![4× HD textures for USA](https://img.shields.io/badge/HD_textures-4%C3%97_USA-007a82?style=flat-square)](#texture-comparison)
+[![4× HD textures for USA and Europe](https://img.shields.io/badge/HD_textures-4%C3%97_USA_%2B_PAL-007a82?style=flat-square)](#texture-comparison)
 [![Russian text for both regions](https://img.shields.io/badge/Russian_text-USA%20%2B%20Europe-417047?style=flat-square)](#optional-mods)
 
 [Downloads](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/v1.0.0) · [Quick start](#quick-start) · [Platforms](#supported-platforms) · [Launcher](#launcher) · [Android](#android) · [Mods](#optional-mods) · [HD comparison](#texture-comparison) · [Controls and saves](#controls-and-saves) · [Build guide](docs/BUILD.md) · [AI policy](#ai-usage--contribution-policy)
@@ -63,7 +63,7 @@ The Windows installer and Android APK work independently of RecompLauncher.
 | macOS · Apple Silicon | Native desktop build and launcher tested | [macOS](docs/BUILD.md#macos) |
 | Windows · x64 | Per-user installer and offline build tested in Wine. Native Windows testing pending | [Windows](docs/BUILD.md#windows) |
 | Linux · x86-64 | Docker build verified, Steam Deck testing pending | [Linux and Steam Deck](docs/BUILD.md#linux-and-steam-deck) |
-| Android · ARM64 | Dual-region APK. Side controls and keyboard switching tested on the Android 16 emulator with the USA disc. Physical device testing pending | [Android](docs/BUILD.md#android) |
+| Android · ARM64 | Dual-region APK. HD downloads and side controls tested on the Android 16 emulator. Physical device testing pending | [Android](docs/BUILD.md#android) |
 
 ## Launcher
 
@@ -73,7 +73,7 @@ The Windows installer and Android APK work independently of RecompLauncher.
 
 On desktop, use the language selector under the artwork to switch the launcher between English and Russian. **Game language** controls the game separately. The European disc includes English, German, French, Spanish and Italian. English is the default.
 
-Open either disc in the same launcher. Once you have opened both, use **Switch to USA** or **Switch to Europe** to return to the other disc. Each keeps its own language, cards and backups. Existing USA saves stay in place. On Android, the [combined APK](docs/BUILD.md#android) accepts ISO and CISO directly.
+Open either disc in the same launcher. Once you have opened both, use **Switch to USA** or **Switch to Europe** to return to the other disc. Each region has its own language setting, HD pack, memory cards and backups. Existing USA saves stay in place. On Android, the [combined APK](docs/BUILD.md#android) accepts ISO and CISO directly.
 
 Start with **4:3** for the original framing. On desktop, **16:9**, **16:10** and **21:9** show more of the 3D world. Menus and movies keep their original proportions. Render scale, anti-aliasing and texture filtering work independently of the HD pack.
 
@@ -99,20 +99,23 @@ Choose a slot on the home screen and tap **Manage** to import, export or restore
 
 ## Optional mods
 
-**Android** · Open **Settings → Mods** and tap **Download from GitHub** or **Import ZIP**. Once you install the matching language patch, **Settings → Game** offers Russian for the interface and game separately. Allow 1.2 GB of free space to install HD textures.
+Open your disc first. The launcher checks its game ID and executable, then selects the matching HD pack and translation. Both are optional. Switch discs at any time to use that region’s installed mods.
 
-**Desktop** · Choose **Get RU from GitHub** once per disc. The launcher picks the patch by disc ID. For an offline install, use **Shrek-RU-patch.zip** for USA or **Shrek-RU-PAL-patch.zip** for Europe. HD textures currently require the USA disc.
+**Android** · Open **Settings → Mods** and tap **Download from GitHub** or **Import ZIP**. Once you install the matching language patch, **Settings → Game** offers Russian for the interface and game separately. Allow 1.2 GB of free space to install HD for USA or 1.3 GB for Europe.
+
+**Desktop** · Choose **Get RU from GitHub** once per disc. For an offline install, use **Shrek-RU-patch.zip** for USA or **Shrek-RU-PAL-patch.zip** for Europe.
 
 On the European build, choose **Русский** in the launcher to add a sixth entry to the game's language screen. Confirm it for Russian text with English voices. Choosing one of the five original languages reloads the original menu font and the selected disc files.
 
 | Mod | What changes | Desktop install |
 | --- | --- | --- |
 | Russian text · 5 MB | Menus, the mission book, signs and system messages. The opening and ending books keep their original movie pages and voices. Translation coverage is still being checked. | **Game → Get RU from GitHub**, then choose **Русский** |
-| [HD 4× v2 · 283 MB](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/download/v1.0.0/Shrek-HD-4x-v2.zip) | 543 textures for the USA disc, including clothing, faces, terrain, the map, interface and effects | **Graphics → Get HD from GitHub**, then enable **HD textures 4×** |
+| [USA HD 4× v2 · 283 MB](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/download/v1.0.0/Shrek-HD-4x-v2.zip) | 543 textures for clothing, faces, terrain, the map, interface and effects | **Graphics → Get HD from GitHub** |
+| [Europe HD 4× v2 · 321 MB](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/download/v1.0.0/Shrek-HD-4x-PAL-v2.zip) | 561 textures, including swamp signs for all five disc languages and the optional Russian patch | **Graphics → Get HD from GitHub** |
 
 The desktop launcher and Android app download mods directly from GitHub without signing in. Both check each file’s size and SHA-256 before installation. On desktop, enable **Update GitHub mods when the launcher starts** to install updated packs when a new launcher version changes the expected files.
 
-**Upgrading to HD v2** · Install the latest launcher from [v1.0.0](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/v1.0.0) and use **Get HD from GitHub** on desktop or **Update from GitHub** on Android. With an older launcher, download [Shrek-HD-4x-v2.zip](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/download/v1.0.0/Shrek-HD-4x-v2.zip) and use **Import ZIP**. Older download buttons still fetch the original **Shrek-HD-4x.zip**.
+**Already using v1.0.0?** For European HD support, install the current [launcher or Android APK (build 6)](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/v1.0.0). Existing USA HD v2 installations stay in place. To install offline, choose the ZIP for your region from the table and select **Import ZIP**. The original **Shrek-HD-4x.zip** remains available for older USA launchers.
 
 The RU patch rebuilds localized archives from your own disc. It leaves the image untouched and requires no system fonts. Only writing that appears in the original game is translated. Dialogue alone never triggers an extra subtitle.
 
@@ -126,7 +129,11 @@ The RU patch rebuilds localized archives from your own disc. It leaves the image
 
 Both screenshots show the same frame at 2560 × 1920 with the USA disc, 4:3 framing and per-pixel lighting. The crops show the grass below the sign and the weave of Shrek’s shirt at native resolution. Click a crop for the full scene or [open a second gameplay screenshot on the trail](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/download/v1.0.0/Shrek-HD-4x-v2-gameplay.png).
 
-Real-ESRGAN processed 436 existing textures and 17 new ones. Selected surfaces and the mission book icon use additional detail created with OpenAI ImageGen. The pack preserves 86 opacity masks and four lettering textures from v1. All processing happens before packaging. The game loads the finished textures locally.
+[![European build with HD textures and French text](docs/images/textures-pal.png)](docs/images/textures-pal.png)
+
+The European build shown above uses the French disc language. The PAL pack includes four signs per language. Changing languages selects the corresponding artwork without another download. Russian signs appear only when playing with the separate Russian patch.
+
+Real-ESRGAN processed the world, character and interface textures, including the 20 PAL sign variants. Selected materials and the mission book icon use additional detail created with OpenAI ImageGen. The game loads the finished textures locally.
 
 ## Controls and saves
 

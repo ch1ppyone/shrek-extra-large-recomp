@@ -320,28 +320,27 @@ class Launcher(QWidget):
         self.slot_key = "slot" if usa else lib.PAL + "/slot"
         self.slot.setCurrentIndex(max(0, min(2, self.settings.value(self.slot_key, 0, int))))
         self.refresh_card()
-        for control in (self.load_hd, self.get_hd):
-            control.setEnabled(usa)
+        self.hd_dir = lib.region_home(self.home, disc_id) / "hd"
+        self.hd_key = "hd" if usa else lib.PAL + "/hd"
         self.auto_key = "autoMods" if usa else "GS9P6S/autoMods"
         self.auto.setChecked(self.settings.value(self.auto_key, False, bool))
         self.ru = None
         self.game_lang.clear()
         self.game_lang.addItem("English", "en")
-        if usa:
-            old = self.home / "hd.old"
-            if old.is_dir():
-                if (self.home / "hd").is_dir():
-                    shutil.rmtree(old)
-                else:
-                    old.rename(self.home / "hd")
-        else:
+        old = self.hd_dir.with_name("hd.old")
+        if old.is_dir():
+            if self.hd_dir.is_dir():
+                shutil.rmtree(old)
+            else:
+                old.rename(self.hd_dir)
+        if not usa:
             for name, code in (("Deutsch", "de"), ("Français", "fr"), ("Español", "es"), ("Italiano", "it")):
                 self.game_lang.addItem(name, code)
         self.refresh_ru()
         if not usa:
             self.game_lang.setCurrentIndex(max(0, self.game_lang.findData(self.settings.value("GS9P6S/language", "en"))))
         self.update_game_language()
-        self.refresh_hd(self.settings.value("hd", False, bool))
+        self.refresh_hd(self.settings.value(self.hd_key, False, bool))
 
     def refresh_ru(self):
         self.ru = lib.russian_mod(self.home, self.disc_id)
@@ -398,6 +397,8 @@ class Launcher(QWidget):
         self.build.setText(self.t("Пересобрать" if installed else "Собрать игру"))
         self.build.setEnabled(ok)
         self.get_ru.setEnabled(ok)
+        self.get_hd.setEnabled(ok)
+        self.load_hd.setEnabled(ok)
         self.load_ru.setEnabled(ok or disc_id == lib.USA)
         self.play.setEnabled(ok and installed)
         self.status.setText(self.t("Готово к запуску" if self.play.isEnabled() else
@@ -512,20 +513,13 @@ class Launcher(QWidget):
     def remove_hd(self):
         if QMessageBox.question(self, self.t("Текстуры HD"), self.t("Удалить установленный пакет?")) == QMessageBox.StandardButton.Yes:
             try:
-                shutil.rmtree(self.home / "hd")
+                shutil.rmtree(self.hd_dir)
                 self.refresh_hd(False)
             except OSError as err:
                 QMessageBox.warning(self, "HD", self.t(str(err)))
 
     def refresh_hd(self, enabled):
-        self.hd_note.setVisible(self.disc_id == lib.USA)
-        if self.disc_id == lib.PAL:
-            self.hd.setChecked(False)
-            self.hd.setEnabled(False)
-            self.remove.setEnabled(False)
-            self.hd_info.setText(self.t("Пакет HD-текстур предназначен только для диска USA."))
-            return
-        digest = self.home / "hd/SHA256"
+        digest = self.hd_dir / "SHA256"
         self.hd.setEnabled(digest.is_file())
         self.remove.setEnabled(digest.is_file())
         self.hd.setChecked(digest.is_file() and enabled)
@@ -534,10 +528,10 @@ class Launcher(QWidget):
 
     def save(self):
         self.settings.setValue(self.auto_key, self.auto.isChecked())
+        self.settings.setValue(self.hd_key, self.hd.isChecked())
         if self.disc_id == lib.USA:
             if self.ru:
                 self.settings.setValue("ru", self.game_lang.currentData() == "ru")
-            self.settings.setValue("hd", self.hd.isChecked())
         else:
             self.settings.setValue("GS9P6S/language", self.game_lang.currentData())
         for name, value in ((self.slot_key, self.slot.currentIndex()),
@@ -555,7 +549,7 @@ class Launcher(QWidget):
     def start(self, action, archive=""):
         if self.action or (action in ("game", "build") and not self.refresh_game(require_build=action == "game")):
             return
-        if self.disc_id == lib.PAL and action in ("hd", "get-hd"):
+        if action in ("hd", "get-hd") and not self.refresh_game():
             return
         if action == "game":
             self.refresh_ru()
@@ -591,8 +585,8 @@ class Launcher(QWidget):
                 env.insert("GCN_LANGUAGE", "en" if language == "ru" else language)
             if language == "ru":
                 env.insert("GCN_MOD", str(self.ru))
-            if self.disc_id == lib.USA and self.hd.isChecked():
-                env.insert("GCN_HD_DIR", str(self.home / "hd"))
+            if self.hd.isChecked():
+                env.insert("GCN_HD_DIR", str(self.hd_dir))
             program = self.binary
             args = [str(self.image), "--no-input-log", f"--scale={self.scale.currentIndex()+1}"]
             if keys != DEFAULT_KEYS:
@@ -688,7 +682,7 @@ class Launcher(QWidget):
             self.tabs.setCurrentIndex(1)
         elif self.action == "update":
             self.refresh_ru()
-            self.refresh_hd(self.settings.value("hd", False, bool))
+            self.refresh_hd(self.settings.value(self.hd_key, False, bool))
             self.tabs.setCurrentIndex(0)
         elif self.action in ("build", "disc", "archive"):
             self.tabs.setCurrentIndex(0)

@@ -110,7 +110,7 @@ public class GameActivity extends Activity implements SurfaceHolder.Callback {
         boolean widescreen = getIntent().getBooleanExtra("widescreen", false);
         File home = DiscLibrary.home(getFilesDir(), pal);
         File disc = new File(home, "game.iso");
-        String textures = !pal && getIntent().getBooleanExtra("hd", false) ? new File(home, "hd").getPath() : "";
+        String textures = getIntent().getBooleanExtra("hd", false) ? new File(home, "hd").getPath() : "";
         boolean russian = getIntent().getBooleanExtra("ru", false);
         new Thread(() -> {
             try {

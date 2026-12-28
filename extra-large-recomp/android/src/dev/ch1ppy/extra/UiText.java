@@ -25,6 +25,7 @@ final class UiText {
     }
 
     private static final String[][] MESSAGES = {
+        {"Выберите HD-пакет для региона этого диска.", "Choose the HD pack for this disc region."},
         {"Запуск игры…", "Starting game…"},
         {"Проверка перевода…", "Verifying translation…"},
         {"Загрузка с GitHub…", "Downloading from GitHub…"},

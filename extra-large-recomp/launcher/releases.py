@@ -15,7 +15,8 @@ TAG = "v1.0.0"
 PACKS = {
     "ru": ("Shrek-RU-patch.zip", 4945848, ru_patch.PATCH_SHA256),
     "ru-pal": ("Shrek-RU-PAL-patch.zip", 4965353, ru_patch.PAL_PATCH_SHA256),
-    "hd": ("Shrek-HD-4x-v2.zip", 282799295, "5e97335b143e94921ca7ff55ecfb370377a0a854cd4a36370b519bdd75c1a56c"),
+    "hd": ("Shrek-HD-4x-v2.zip", 282799295, library.HD_SHA256[library.USA]),
+    "hd-pal": ("Shrek-HD-4x-PAL-v2.zip", 320921710, library.HD_SHA256[library.PAL]),
 }
 NETWORK = "Не удалось загрузить мод с GitHub. Проверьте соединение и повторите попытку."
 BAD = "Размер или SHA-256 пакета не совпадает. Установка отменена."
@@ -92,10 +93,14 @@ def receipt(home, kind):
     return home / ("mods/ru.github" if kind == "ru" else "hd/github")
 
 
+def _asset(kind, disc_id):
+    return kind + "-pal" if disc_id == library.PAL else kind
+
+
 def pending(home, disc_id=library.USA):
     home = library.region_home(home, disc_id)
-    for kind in (("ru",) if disc_id == library.PAL else ("ru", "hd")):
-        expected = PACKS["ru-pal" if disc_id == library.PAL else kind][2]
+    for kind in ("ru", "hd"):
+        expected = PACKS[_asset(kind, disc_id)][2]
         marker = receipt(home, kind)
         if marker.is_file() and marker.read_bytes() != expected.encode():
             if kind == "ru" and not (home / "mods/ru/manifest.txt").is_file():
@@ -107,15 +112,13 @@ def pending(home, disc_id=library.USA):
 
 def install(home: Path, image: Path, kind: str):
     disc_id = library.verify_image(image)
-    if disc_id == library.PAL and kind != "ru":
-        raise ValueError(library.HD_USA)
-    asset = "ru-pal" if disc_id == library.PAL else kind
+    asset = _asset(kind, disc_id)
     with tempfile.TemporaryDirectory(dir=home) as scratch:
         archive = download(asset, Path(scratch))
         if kind == "ru":
             ru_patch.install_ru_patch(home, image, archive)
         else:
-            library.install_hd(home, archive)
+            library.install_hd(home, archive, disc_id)
         digest = PACKS[asset][2]
         library.write_file(receipt(library.region_home(home, disc_id), kind), digest.encode())
         print(archive.name, "SHA-256", digest, flush=True)

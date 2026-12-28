@@ -24,7 +24,7 @@ TEXT = {
     "Оригинальные текст и озвучка.": "Original game text and audio.",
     "На диске пять языков. Нажмите «Скачать RU с GitHub», чтобы добавить русский.":
         "Five languages on disc. Select Get RU from GitHub to add Russian.",
-    "Пакет HD-текстур предназначен только для диска USA.": "The HD texture pack requires the US disc.",
+    "Выберите HD-пакет для региона этого диска.": "Choose the HD pack for this disc region.",
     "Масштаб рендера": "Render scale", "Полный экран": "Fullscreen",
     "Широкий обзор 16:9": "Widescreen 16:9",
     "Изображение": "Display", "Текстуры": "Textures",

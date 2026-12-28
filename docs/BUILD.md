@@ -110,7 +110,7 @@ Install the APK and tap **Choose ISO or CISO**. The app verifies the disc and au
 
 The launcher uses the logo and backdrop in `extra-large-recomp/launcher/art/`. The build script packages both files automatically. Keep the two PNGs when copying the project to another machine.
 
-Open **Settings → Mods** to install an optional language or texture pack. After installing the translation, open **Settings → Game** to select the interface and game languages independently. On the European disc, Russian becomes the sixth game language. The USA disc also supports **HD textures 4×**.
+Open **Settings → Mods** to install an optional language or texture pack. After installing the translation, open **Settings → Game** to select the interface and game languages independently. On the European disc, Russian becomes the sixth game language. For **HD textures 4×**, the active disc selects the USA or European download. The launcher stores each pack and its on/off setting separately. On Android, allow 1.2 GB of free space for USA or 1.3 GB for Europe.
 
 For a signed build, set **SHREK_ANDROID_KEYSTORE** to your own keystore (alias `shrek`) and **SHREK_ANDROID_PASSWORD_FILE** to a private password file outside the repository. Pass `--release` before the disc paths. Keep the signing key for future updates. Export your memory cards before uninstalling the app.
 

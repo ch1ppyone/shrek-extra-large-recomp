@@ -115,6 +115,22 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(download.call_args.args[0], "ru-pal")
             self.assertEqual(list(releases.pending(self.root, pal)), [])
             self.assertEqual(marker.read_text(), releases.ru_patch.PAL_PATCH_SHA256)
-            with self.assertRaises(ValueError):
-                releases.install(self.root, Path("game"), "hd")
             download.assert_called_once()
+
+    def test_hd_download_and_updates_are_regional(self):
+        for disc, asset in ((releases.library.USA, "hd"), (releases.library.PAL, "hd-pal")):
+            home = releases.library.region_home(self.root, disc)
+            releases.library.write_file(home / "hd/SHA256", b"old")
+            marker = releases.receipt(home, "hd")
+            marker.write_bytes(b"old")
+            self.assertEqual(list(releases.pending(self.root, disc)), ["hd"])
+            archive = Path(releases.PACKS[asset][0])
+            with patch.object(releases.library, "verify_image", return_value=disc), \
+                    patch("releases.download", return_value=archive) as download, \
+                    patch.object(releases.library, "install_hd") as install:
+                releases.install(self.root, Path("game"), "hd")
+                self.assertEqual(download.call_args.args[0], asset)
+                install.assert_called_once_with(self.root, archive, disc)
+            self.assertEqual(marker.read_text(), releases.PACKS[asset][2])
+            self.assertEqual(list(releases.pending(self.root, disc)), [])
+        self.assertEqual(list(releases.pending(self.root)), [])

@@ -18,5 +18,5 @@
     {"path": "recomplauncher.json", "in": "repo", "format": "RecompLauncher"}
   ],
   "tags": ["gamecube", "static-recompilation", "widescreen", "hd-textures", "russian-localization", "ai-assisted"],
-  "notes": "Build locally with the USA (GS9E6S) or European (GS9P6S) disc. Optional Russian text for both regions and HD textures for USA."
+  "notes": "Build locally with the USA (GS9E6S) or European (GS9P6S) disc. Both regions support optional Russian text and 4× HD textures. The launcher selects the matching packs."
 }
