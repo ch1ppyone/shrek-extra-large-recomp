@@ -99,7 +99,7 @@ Choose a slot on the home screen and tap **Manage** to import, export or restore
 
 ## Optional mods
 
-**Android** · Open **Settings → Mods** and tap **Download from GitHub** or **Import ZIP**. Once you install the matching language patch, **Settings → Game** offers Russian for the interface and game separately. Allow 1.1 GB of free space to install HD textures.
+**Android** · Open **Settings → Mods** and tap **Download from GitHub** or **Import ZIP**. Once you install the matching language patch, **Settings → Game** offers Russian for the interface and game separately. Allow 1.2 GB of free space to install HD textures.
 
 **Desktop** · Choose **Get RU from GitHub** once per disc. The launcher picks the patch by disc ID. For an offline install, use **Shrek-RU-patch.zip** for USA or **Shrek-RU-PAL-patch.zip** for Europe. HD textures currently require the USA disc.
 
@@ -108,22 +108,25 @@ On the European build, choose **Русский** in the launcher to add a sixth 
 | Mod | What changes | Desktop install |
 | --- | --- | --- |
 | Russian text · 5 MB | Menus, the mission book, signs and system messages. The opening and ending books keep their original movie pages and voices. Translation coverage is still being checked. | **Game → Get RU from GitHub**, then choose **Русский** |
-| HD 4× · 215 MB | 526 texture replacements for the world, map, interface and effects, including separate opacity masks | **Graphics → Get HD from GitHub**, then enable **HD textures 4×** |
+| [HD 4× v2 · 283 MB](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/download/v1.0.0/Shrek-HD-4x-v2.zip) | 543 textures for the USA disc, including clothing, faces, terrain, the map, interface and effects | **Graphics → Get HD from GitHub**, then enable **HD textures 4×** |
 
 The desktop launcher and Android app download mods directly from GitHub without signing in. Both check each file’s size and SHA-256 before installation. On desktop, enable **Update GitHub mods when the launcher starts** to install updated packs when a new launcher version changes the expected files.
 
-For offline installation, download the matching [release files](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/v1.0.0) yourself and use the ZIP import buttons.
+**Upgrading to HD v2** · Install the latest launcher from [v1.0.0](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/tag/v1.0.0) and use **Get HD from GitHub** on desktop or **Update from GitHub** on Android. With an older launcher, download [Shrek-HD-4x-v2.zip](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/download/v1.0.0/Shrek-HD-4x-v2.zip) and use **Import ZIP**. Older download buttons still fetch the original **Shrek-HD-4x.zip**.
 
 The RU patch rebuilds localized archives from your own disc. It leaves the image untouched and requires no system fonts. Only writing that appears in the original game is translated. Dialogue alone never triggers an extra subtitle.
 
 ### Texture comparison
 
-| Original | HD 4× |
+| Original | HD 4× v2 |
 | --- | --- |
 | [![The swamp with original textures](docs/images/textures-original.png)](docs/images/textures-original.png) | [![The swamp with HD textures](docs/images/textures-hd.png)](docs/images/textures-hd.png) |
 | [![Grass and flowers under the swamp sign with original textures](docs/images/textures-original-detail.png)](docs/images/textures-original.png) | [![The same grass and flowers with HD textures](docs/images/textures-hd-detail.png)](docs/images/textures-hd.png) |
+| [![Original shirt and vest](docs/images/textures-original-cloth.png)](docs/images/textures-original.png) | [![HD v2 shirt weave and vest grain](docs/images/textures-hd-cloth.png)](docs/images/textures-hd.png) |
 
-The two crops show the grass below the sign in the swamp. Both captures use the same USA disc, camera position and 2560 × 1920 render resolution. Open either image for the full scene.
+Both screenshots show the same frame at 2560 × 1920 with the USA disc, 4:3 framing and per-pixel lighting. The crops show the grass below the sign and the weave of Shrek’s shirt at native resolution. Click a crop for the full scene or [open a second gameplay screenshot on the trail](https://github.com/ch1ppyone/shrek-extra-large-recomp/releases/download/v1.0.0/Shrek-HD-4x-v2-gameplay.png).
+
+Real-ESRGAN processed 436 existing textures and 17 new ones. Selected surfaces and the mission book icon use additional detail created with OpenAI ImageGen. The pack preserves 86 opacity masks and four lettering textures from v1. All processing happens before packaging. The game loads the finished textures locally.
 
 ## Controls and saves
 

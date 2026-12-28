@@ -12,7 +12,7 @@ import java.security.MessageDigest;
 enum ModRelease {
     RU("Shrek-RU-patch.zip", 4945848L, RussianPatch.PATCH_SHA256),
     RU_PAL("Shrek-RU-PAL-patch.zip", 4965353L, RussianPatch.PAL_PATCH_SHA256),
-    HD("Shrek-HD-4x.zip", 215228438L, "64b506c0215ec2e5e7c20735b3f0a01416c03bca11ef8af126d24c38b103f9e0");
+    HD("Shrek-HD-4x-v2.zip", 282799295L, "5e97335b143e94921ca7ff55ecfb370377a0a854cd4a36370b519bdd75c1a56c");
 
     static final String TAG = "v1.0.0";
     static final String REPO = "ch1ppyone/shrek-extra-large-recomp";

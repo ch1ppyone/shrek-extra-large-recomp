@@ -15,7 +15,7 @@ TAG = "v1.0.0"
 PACKS = {
     "ru": ("Shrek-RU-patch.zip", 4945848, ru_patch.PATCH_SHA256),
     "ru-pal": ("Shrek-RU-PAL-patch.zip", 4965353, ru_patch.PAL_PATCH_SHA256),
-    "hd": ("Shrek-HD-4x.zip", 215228438, "64b506c0215ec2e5e7c20735b3f0a01416c03bca11ef8af126d24c38b103f9e0"),
+    "hd": ("Shrek-HD-4x-v2.zip", 282799295, "5e97335b143e94921ca7ff55ecfb370377a0a854cd4a36370b519bdd75c1a56c"),
 }
 NETWORK = "Не удалось загрузить мод с GitHub. Проверьте соединение и повторите попытку."
 BAD = "Размер или SHA-256 пакета не совпадает. Установка отменена."

@@ -251,7 +251,7 @@ public class MainActivity extends Activity {
         hd.setChecked(prefs.getBoolean("hd", false) && HdPack.installed(home));
         hd.setOnCheckedChangeListener((view, enabled) -> prefs.edit().putBoolean("hd", enabled).apply());
         ui.cell(panel,hd);
-        text(tr("Для установки нужно 1,1 ГБ свободного места.", "Allow 1.1 GB of free space for installation."),
+        text(tr("Для установки нужно 1,2 ГБ свободного места.", "Allow 1.2 GB of free space for installation."),
                 14, LauncherView.MUTED);
         modActions(PICK_HD, HdPack.installed(home), ModRelease.HD);
     }

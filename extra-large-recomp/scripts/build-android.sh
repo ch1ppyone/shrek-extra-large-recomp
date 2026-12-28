@@ -59,7 +59,7 @@ javac --release 8 -encoding UTF-8 -classpath "$platform" -d "$stage/classes" \
 "$tools/d8" --min-api 28 --lib "$platform" --output "$stage" \
     "$stage"/classes/dev/ch1ppy/extra/*.class
 "$tools/aapt2" link -I "$platform" --manifest "$root/android/AndroidManifest.xml" \
-    -A "$stage/assets" --version-code 4 --version-name "$version" -o "$stage/unsigned.apk"
+    -A "$stage/assets" --version-code 5 --version-name "$version" -o "$stage/unsigned.apk"
 host=$(uname -s | tr '[:upper:]' '[:lower:]')
 for lib in "$usa" "$pal"; do
     [ -n "$lib" ] || continue
